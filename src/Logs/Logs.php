@@ -1,0 +1,515 @@
+<?php
+/**
+ * Email Logging service (capture, query, resend, cleanup, and CSP-sandboxed preview).
+ *
+ * @package CoreSMTP
+ */
+
+namespace CoreSMTP\Logs;
+
+use CoreSMTP\Connections\ConnectionInterface;
+use CoreSMTP\Logs\Attachments\Attachments;
+use CoreSMTP\Logs\DeliveryVerification\DeliveryVerification;
+use CoreSMTP\Logs\Tracking\Tracking;
+use CoreSMTP\Options;
+use CoreSMTP\Providers\MailerInterface;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Captures outgoing emails, links backup attempts, supports resend, and enforces retention cleanup.
+ */
+class Logs {
+
+	const CLEANUP_HOOK = 'core_smtp_email_log_cleanup';
+
+	/**
+	 * Currently in-flight email log ID.
+	 */
+	private int $current_email_id = 0;
+
+	/**
+	 * Primary email log ID for backup retry linking.
+	 */
+	private int $current_parent_id = 0;
+
+	public static function get_table_name(): string {
+		global $wpdb;
+		return ( isset( $wpdb ) ? $wpdb->prefix : 'wp_' ) . 'core_smtp_logs';
+	}
+
+	public static function is_enabled(): bool {
+		return (bool) Options::init()->get( 'logs', 'enabled', true );
+	}
+
+	/**
+	 * Register capture, cleanup, and query hooks.
+	 */
+	public function hooks(): void {
+		add_action( self::CLEANUP_HOOK, [ self::class, 'cleanup' ] );
+
+		$retention = (int) Options::init()->get( 'logs', 'log_retention_period', 0 );
+		if ( $retention > 0 && ! wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_schedule_event( strtotime( 'tomorrow midnight' ), 'daily', self::CLEANUP_HOOK );
+		} elseif ( $retention <= 0 && wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_clear_scheduled_hook( self::CLEANUP_HOOK );
+		}
+
+		if ( ! self::is_enabled() ) {
+			return;
+		}
+
+		// SMTP / PHP mail path.
+		add_action( 'core_smtp_mailcatcher_smtp_pre_send_before', [ $this, 'on_pre_send_before' ], 10, 2 );
+		add_action( 'core_smtp_mailcatcher_smtp_send_before', [ $this, 'on_smtp_send_before' ], 10, 2 );
+		add_action( 'core_smtp_mailcatcher_smtp_send_after', [ $this, 'on_smtp_send_after' ], 10, 2 );
+
+		// API mailer path.
+		add_action( 'core_smtp_mailcatcher_pre_send_before', [ $this, 'on_pre_send_before' ], 10, 2 );
+		add_action( 'core_smtp_mailcatcher_send_after', [ $this, 'on_api_send_after' ], 10, 3 );
+
+		// Failure & blocked paths.
+		add_action( 'core_smtp_mailcatcher_send_failed', [ $this, 'on_send_failed' ], 10, 3 );
+		add_action( 'core_smtp_mailcatcher_send_blocked', [ $this, 'on_send_blocked' ], 10, 2 );
+
+		// Backup parent_id linking.
+		add_action( 'core_smtp_backup_connections_send_email_before', [ $this, 'on_backup_before' ], 10, 1 );
+		add_action( 'core_smtp_backup_connections_send_email_after', [ $this, 'on_backup_after' ] );
+
+		// Expose last log ID to MailCatcher.
+		add_filter( 'core_smtp_mailcatcher_last_log_id', fn() => $this->current_email_id );
+	}
+
+	/**
+	 * Create initial email log record before `preSend()` so tracking injection has an ID.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Active connection.
+	 */
+	public function on_pre_send_before( $mailcatcher, ConnectionInterface $connection ): void {
+		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT );
+	}
+
+	/**
+	 * Refresh log headers/body and store attachments right before SMTP `postSend()`.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Active connection.
+	 */
+	public function on_smtp_send_before( $mailcatcher, ConnectionInterface $connection ): void {
+		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT, $this->current_email_id );
+		if ( $this->current_email_id > 0 && Options::init()->get( 'logs', 'save_attachments', true ) ) {
+			( new Attachments() )->save_for_email( $this->current_email_id, $mailcatcher->getAttachments() );
+		}
+	}
+
+	/**
+	 * Mark SMTP email as Sent.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Active connection.
+	 */
+	public function on_smtp_send_after( $mailcatcher, ConnectionInterface $connection ): void {
+		$email = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		if ( $email ) {
+			$email->status     = Email::STATUS_SENT;
+			$email->message_id = trim( (string) $mailcatcher->getLastMessageID(), '<>' );
+			$email->save();
+		}
+	}
+
+	/**
+	 * Mark API mailer email as Sent or Awaiting Confirmation and store attachments.
+	 *
+	 * @param MailerInterface                $mailer      Mailer instance.
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Active connection.
+	 */
+	public function on_api_send_after( MailerInterface $mailer, $mailcatcher, ConnectionInterface $connection ): void {
+		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_SENT, $this->current_email_id );
+		$email                  = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+
+		if ( $email ) {
+			$msg_id = $mailer->get_message_id();
+			if ( '' !== $msg_id ) {
+				$email->message_id = $msg_id;
+			}
+			if ( $mailer->should_verify_sent_status() ) {
+				$email->status = Email::STATUS_WAITING;
+				DeliveryVerification::schedule( $email->id, 1 );
+			} else {
+				$email->status = Email::STATUS_SENT;
+			}
+			$email->save();
+
+			if ( Options::init()->get( 'logs', 'save_attachments', true ) ) {
+				( new Attachments() )->save_for_email( $email->id, $mailcatcher->getAttachments() );
+			}
+		}
+	}
+
+	/**
+	 * Record send failure on current log entry.
+	 *
+	 * @param string                         $error       Error message.
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Connection.
+	 */
+	public function on_send_failed( string $error, $mailcatcher, ConnectionInterface $connection ): void {
+		$email = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		if ( ! $email ) {
+			$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT );
+			$email                  = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		}
+		if ( $email ) {
+			$email->status     = Email::STATUS_UNSENT;
+			$email->error_text = $error;
+			$email->save();
+		}
+	}
+
+	/**
+	 * Record blocked email when `log_blocked_emails` is enabled.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher.
+	 * @param ConnectionInterface            $connection  Connection.
+	 */
+	public function on_send_blocked( $mailcatcher, ConnectionInterface $connection ): void {
+		if ( ! Options::init()->get( 'logs', 'log_blocked_emails', true ) ) {
+			return;
+		}
+		$this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_BLOCKED );
+	}
+
+	public function on_backup_before( int $primary_log_id ): void {
+		$this->current_parent_id = $primary_log_id;
+	}
+
+	public function on_backup_after(): void {
+		$this->current_parent_id = 0;
+	}
+
+	/**
+	 * Persist or update an Email log row from PHPMailer properties.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher PHPMailer instance.
+	 * @param ConnectionInterface            $connection  Connection.
+	 * @param int                            $status      Email status.
+	 * @param int                            $existing_id Existing ID to update.
+	 *
+	 * @return int Log ID.
+	 */
+	private function persist_from_phpmailer( $mailcatcher, ConnectionInterface $connection, int $status, int $existing_id = 0 ): int {
+		$email        = $existing_id > 0 ? ( self::get_email( $existing_id ) ?? new Email() ) : new Email();
+		$log_content  = (bool) Options::init()->get( 'logs', 'log_email_content', true );
+		$initiator    = core_smtp()->get_wp_mail_initiator();
+
+		$email->subject       = (string) $mailcatcher->Subject;
+		$email->status        = $status;
+		$email->mailer        = $connection->get_mailer_slug();
+		$email->connection_id = $connection->get_id();
+		$email->attachments   = count( $mailcatcher->getAttachments() );
+		$email->parent_id     = $email->parent_id ?: $this->current_parent_id;
+		$email->initiator_name = $initiator->get_name();
+		$email->initiator_file = '' !== $initiator->get_file() ? $initiator->get_file() . ':' . $initiator->get_line() : '';
+
+		$email->people = [
+			'from' => $mailcatcher->From,
+			'to'   => array_values( array_column( $mailcatcher->getToAddresses(), 0 ) ),
+			'cc'   => array_values( array_column( $mailcatcher->getCcAddresses(), 0 ) ),
+			'bcc'  => array_values( array_column( $mailcatcher->getBccAddresses(), 0 ) ),
+		];
+
+		$headers = [];
+		foreach ( $mailcatcher->getCustomHeaders() as $h ) {
+			$headers[] = ( $h[0] ?? '' ) . ': ' . ( $h[1] ?? '' );
+		}
+		if ( ! empty( $mailcatcher->ContentType ) ) {
+			$headers[] = 'Content-Type: ' . $mailcatcher->ContentType;
+		}
+		$email->headers = $headers;
+
+		if ( $log_content ) {
+			if ( 'text/plain' === $mailcatcher->ContentType ) {
+				$email->content_plain = (string) $mailcatcher->Body;
+				$email->content_html  = '';
+			} else {
+				$email->content_html  = (string) $mailcatcher->Body;
+				$email->content_plain = (string) $mailcatcher->AltBody;
+			}
+		}
+
+		return $email->save();
+	}
+
+	/**
+	 * Fetch single email log by ID.
+	 *
+	 * @param int $id Log ID.
+	 *
+	 * @return Email|null
+	 */
+	public static function get_email( int $id ): ?Email {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || $id <= 0 ) {
+			return null;
+		}
+		$table = self::get_table_name();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $row ? Email::from_row( $row ) : null;
+	}
+
+	/**
+	 * Fetch single email log by provider Message ID.
+	 *
+	 * @param string $message_id Message ID.
+	 *
+	 * @return Email|null
+	 */
+	public static function get_email_by_message_id( string $message_id ): ?Email {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || '' === $message_id ) {
+			return null;
+		}
+		$table = self::get_table_name();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE message_id = %s ORDER BY id DESC LIMIT 1", $message_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $row ? Email::from_row( $row ) : null;
+	}
+
+	/**
+	 * Query email logs with filters and pagination.
+	 *
+	 * @param array<string, mixed> $args Filters (`status`, `mailer`, `search`, `place`, `date_from`, `date_to`, `limit`, `offset`, `orderby`, `order`, `ids`).
+	 *
+	 * @return array{items: Email[], total: int}
+	 */
+	public static function query( array $args = [] ): array {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return [ 'items' => [], 'total' => 0 ];
+		}
+
+		$table  = self::get_table_name();
+		$where  = [ '1=1' ];
+		$params = [];
+
+		if ( ! empty( $args['ids'] ) && is_array( $args['ids'] ) ) {
+			$ids = array_values( array_filter( array_map( 'intval', $args['ids'] ) ) );
+			if ( empty( $ids ) ) {
+				return [ 'items' => [], 'total' => 0 ];
+			}
+			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+			$rows         = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE id IN ({$placeholders}) ORDER BY id DESC", ...$ids ), ARRAY_A ); // phpcs:ignore WordPress.DB
+			$items        = array_map( [ Email::class, 'from_row' ], is_array( $rows ) ? $rows : [] );
+			return [ 'items' => $items, 'total' => count( $items ) ];
+		}
+
+		if ( isset( $args['status'] ) && '' !== $args['status'] && null !== $args['status'] ) {
+			$where[]  = 'status = %d';
+			$params[] = (int) $args['status'];
+		}
+		if ( ! empty( $args['mailer'] ) ) {
+			$where[]  = 'mailer = %s';
+			$params[] = (string) $args['mailer'];
+		}
+		if ( ! empty( $args['date_from'] ) ) {
+			$where[]  = 'date_sent >= %s';
+			$params[] = (string) $args['date_from'] . ' 00:00:00';
+		}
+		if ( ! empty( $args['date_to'] ) ) {
+			$where[]  = 'date_sent <= %s';
+			$params[] = (string) $args['date_to'] . ' 23:59:59';
+		}
+		if ( ! empty( $args['search'] ) ) {
+			$like  = '%' . $wpdb->esc_like( (string) $args['search'] ) . '%';
+			$place = (string) ( $args['place'] ?? 'all' );
+			if ( 'people' === $place ) {
+				$where[]  = 'people LIKE %s';
+				$params[] = $like;
+			} elseif ( 'headers' === $place ) {
+				$where[]  = '(subject LIKE %s OR headers LIKE %s)';
+				$params[] = $like;
+				$params[] = $like;
+			} elseif ( 'content' === $place ) {
+				$where[]  = '(content_plain LIKE %s OR content_html LIKE %s)';
+				$params[] = $like;
+				$params[] = $like;
+			} elseif ( 'error_text' === $place ) {
+				$where[]  = 'error_text LIKE %s';
+				$params[] = $like;
+			} elseif ( 'source' === $place ) {
+				$where[]  = 'initiator_name LIKE %s';
+				$params[] = $like;
+			} else {
+				$where[]  = '(subject LIKE %s OR people LIKE %s OR content_plain LIKE %s OR content_html LIKE %s OR initiator_name LIKE %s)';
+				$params[] = $like;
+				$params[] = $like;
+				$params[] = $like;
+				$params[] = $like;
+				$params[] = $like;
+			}
+		}
+
+		$where_sql = implode( ' AND ', $where );
+		$raw_orderby = (string) ( $args['orderby'] ?? 'id' );
+		$orderby     = in_array( $raw_orderby, [ 'id', 'subject', 'date_sent', 'status' ], true ) ? $raw_orderby : 'id';
+		$order     = strtoupper( (string) ( $args['order'] ?? 'DESC' ) ) === 'ASC' ? 'ASC' : 'DESC';
+		$limit     = max( 1, (int) ( $args['limit'] ?? 20 ) );
+		$offset    = max( 0, (int) ( $args['offset'] ?? 0 ) );
+
+		$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}";
+		$total     = empty( $params )
+			? (int) $wpdb->get_var( $count_sql ) // phpcs:ignore WordPress.DB
+			: (int) $wpdb->get_var( $wpdb->prepare( $count_sql, ...$params ) ); // phpcs:ignore WordPress.DB
+
+		$sql  = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d";
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, ...array_merge( $params, [ $limit, $offset ] ) ), ARRAY_A ); // phpcs:ignore WordPress.DB
+
+		$items = [];
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$items[] = Email::from_row( $row );
+			}
+		}
+
+		return [ 'items' => $items, 'total' => $total ];
+	}
+
+	/**
+	 * Resend a logged email through the requested connection (without backup retry).
+	 *
+	 * @param int    $email_id      Email log ID.
+	 * @param string $connection_id Connection ID (`primary` or additional ID).
+	 *
+	 * @return bool
+	 */
+	public static function resend( int $email_id, string $connection_id = 'primary' ): bool {
+		$email = self::get_email( $email_id );
+		if ( ! $email || ( '' === $email->content_html && '' === $email->content_plain ) ) {
+			return false;
+		}
+
+		$to = $email->people['to'] ?? [];
+		if ( empty( $to ) ) {
+			return false;
+		}
+
+		$strip = [ 'to', 'date', 'message-id', 'x-mailer', 'x-mailer-type', 'x-msg-id', 'subject', 'content-type', 'content-transfer-encoding', 'mime-version', 'x-core-smtp-connection', 'x-core-smtp-connection-type' ];
+		$headers = [];
+		foreach ( $email->headers as $line ) {
+			$name = strtolower( trim( strstr( (string) $line, ':', true ) ?: '' ) );
+			if ( '' !== $name && ! in_array( $name, $strip, true ) ) {
+				$headers[] = $line;
+			}
+		}
+
+		$is_html = '' !== $email->content_html;
+		$headers[] = 'Content-Type: ' . ( $is_html ? 'text/html' : 'text/plain' ) . '; charset=UTF-8';
+
+		$stored_attachments = ( new Attachments() )->get_for_email( $email->id );
+		$attach_hook        = static function ( $phpmailer ) use ( $stored_attachments ): void {
+			foreach ( $stored_attachments as $att ) {
+				if ( ! empty( $att['path'] ) && is_readable( $att['path'] ) ) {
+					try {
+						$phpmailer->addAttachment( $att['path'], (string) ( $att['filename'] ?? '' ) );
+					} catch ( \Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+					}
+				}
+			}
+		};
+		add_action( 'phpmailer_init', $attach_hook, PHP_INT_MAX - 1 );
+
+		$cm   = core_smtp()->get_connections_manager();
+		$conn = $cm->get_connection( $connection_id, true );
+		if ( $conn ) {
+			$cm->set_mail_connection( $conn );
+		}
+		$cm->reset_mail_backup_connection();
+
+		$sent = wp_mail(
+			$to,
+			$email->subject,
+			$is_html ? $email->content_html : $email->content_plain,
+			$headers
+		);
+
+		remove_action( 'phpmailer_init', $attach_hook, PHP_INT_MAX - 1 );
+		return (bool) $sent;
+	}
+
+	/**
+	 * Delete specified email logs and cascade to attachments & tracking events.
+	 *
+	 * @param int[] $ids Email log IDs.
+	 */
+	public static function delete( array $ids ): void {
+		global $wpdb;
+		$ids = array_values( array_filter( array_map( 'intval', $ids ) ) );
+		if ( ! isset( $wpdb ) || empty( $ids ) ) {
+			return;
+		}
+
+		$table        = self::get_table_name();
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", ...$ids ) ); // phpcs:ignore WordPress.DB
+
+		( new Attachments() )->delete_for_emails( $ids );
+		Tracking::delete_for_emails( $ids );
+	}
+
+	/**
+	 * Truncate all email logs, attachments, and tracking tables.
+	 */
+	public static function delete_all(): void {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return;
+		}
+		$table = self::get_table_name();
+		$wpdb->query( "TRUNCATE TABLE {$table}" ); // phpcs:ignore WordPress.DB
+		( new Attachments() )->delete_all();
+		Tracking::delete_all();
+	}
+
+	/**
+	 * Purge logs older than configured retention period.
+	 */
+	public static function cleanup(): void {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return;
+		}
+		$retention = (int) Options::init()->get( 'logs', 'log_retention_period', 0 );
+		if ( $retention <= 0 ) {
+			return;
+		}
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $retention );
+		$table  = self::get_table_name();
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE date_sent < %s", $cutoff ) ); // phpcs:ignore WordPress.DB
+		Tracking::cleanup_orphans();
+		( new Attachments() )->cleanup_orphans();
+	}
+
+	/**
+	 * Output CSP-sandboxed email body preview for iframe rendering.
+	 *
+	 * @param Email $email Email entity.
+	 */
+	public static function render_preview( Email $email ): void {
+		header( "Content-Security-Policy: script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self';" );
+		header( 'Content-Type: text/html; charset=utf-8' );
+		if ( '' !== $email->content_html ) {
+			if ( false === stripos( ltrim( $email->content_html ), '<!doctype' ) ) {
+				echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>';
+				echo $email->content_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo '</body></html>';
+			} else {
+				echo $email->content_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+		} else {
+			echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff;"><pre style="font-family:sans-serif;white-space:pre-wrap;padding:16px;margin:0;">' . esc_html( $email->content_plain ) . '</pre></body></html>';
+		}
+	}
+}

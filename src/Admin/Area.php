@@ -1,0 +1,214 @@
+<?php
+/**
+ * Main Admin Area controller (Menus, SPA asset mounting, OAuth callback, Fresh-install Wizard redirect).
+ *
+ * @package CoreSMTP
+ */
+
+namespace CoreSMTP\Admin;
+
+use CoreSMTP\Helpers\WP;
+use CoreSMTP\Providers\Loader;
+use CoreSMTP\Reports\Reports;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Coordinates WordPress admin menus, React SPA mounting, OAuth callbacks, and first-time onboarding redirect.
+ */
+class Area {
+
+	const SLUG = 'core-smtp';
+
+	private LogsPage $logs_page;
+	private SetupWizard $wizard;
+
+	public function __construct() {
+		$this->logs_page = new LogsPage();
+		$this->wizard    = new SetupWizard();
+	}
+
+	public function hooks(): void {
+		add_action( 'admin_menu', [ $this, 'register_menus' ] );
+		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+		add_action( 'admin_init', [ $this, 'maybe_redirect_to_wizard' ], 1 );
+		add_action( 'admin_init', [ $this, 'handle_actions' ] );
+		add_action( 'admin_init', [ $this->logs_page, 'handle_actions' ] );
+		add_filter( 'plugin_action_links_' . plugin_basename( CORE_SMTP_PLUGIN_FILE ), [ $this, 'plugin_action_links' ] );
+	}
+
+	public function register_menus(): void {
+		$cap = core_smtp()->get_capability_manage_options();
+
+		add_menu_page(
+			__( 'Core SMTP', 'core-smtp' ),
+			__( 'Core SMTP', 'core-smtp' ),
+			$cap,
+			self::SLUG,
+			[ $this, 'render_dashboard_page' ],
+			'dashicons-email-alt',
+			98
+		);
+
+		add_submenu_page( self::SLUG, __( 'Dashboard', 'core-smtp' ), __( 'Dashboard', 'core-smtp' ), $cap, self::SLUG, [ $this, 'render_dashboard_page' ] );
+		add_submenu_page( self::SLUG, __( 'Settings', 'core-smtp' ), __( 'Settings', 'core-smtp' ), $cap, 'core-smtp-settings', [ $this, 'render_settings_page' ] );
+		add_submenu_page( self::SLUG, __( 'Email Log', 'core-smtp' ), __( 'Email Log', 'core-smtp' ), $cap, 'core-smtp-logs', [ $this->logs_page, 'render' ] );
+		add_submenu_page( self::SLUG, __( 'Email Reports', 'core-smtp' ), __( 'Email Reports', 'core-smtp' ), $cap, 'core-smtp-reports', [ $this, 'render_reports_page' ] );
+		add_submenu_page( self::SLUG, __( 'Tools', 'core-smtp' ), __( 'Tools', 'core-smtp' ), $cap, 'core-smtp-tools', [ $this, 'render_tools_page' ] );
+
+		// Register Setup Wizard as a hidden page so it only surfaces automatically after a fresh install.
+		add_submenu_page( '', __( 'Setup Wizard', 'core-smtp' ), __( 'Setup Wizard', 'core-smtp' ), $cap, 'core-smtp-wizard', [ $this->wizard, 'render' ] );
+	}
+
+	/**
+	 * Redirect once to the Setup Wizard strictly after a fresh single-site installation.
+	 */
+	public function maybe_redirect_to_wizard(): void {
+		if ( ! get_transient( 'core_smtp_activation_redirect' ) ) {
+			return;
+		}
+
+		delete_transient( 'core_smtp_activation_redirect' );
+
+		if (
+			wp_doing_ajax()
+			|| wp_doing_cron()
+			|| is_network_admin()
+			|| ! current_user_can( core_smtp()->get_capability_manage_options() )
+			|| get_option( 'core_smtp_wizard_completed', false )
+		) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['activate-multi'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 'core-smtp-wizard' === $page ) {
+			return;
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=core-smtp-wizard' ) );
+		exit;
+	}
+
+	public function enqueue_assets( string $hook ): void {
+		if ( false === strpos( $hook, 'core-smtp' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : self::SLUG;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$email_id = isset( $_GET['email_id'] ) ? absint( $_GET['email_id'] ) : 0;
+
+		$wizard_completed = (bool) get_option( 'core_smtp_wizard_completed', false );
+
+		$view_map = [
+			'core-smtp'          => 'dashboard',
+			'core-smtp-settings' => 'settings',
+			'core-smtp-logs'     => 'logs',
+			'core-smtp-reports'  => 'reports',
+			'core-smtp-tools'    => 'tools',
+			'core-smtp-wizard'   => $wizard_completed ? 'dashboard' : 'wizard',
+		];
+
+		$initial_view = $view_map[ $page ] ?? 'dashboard';
+		$default_tabs = [
+			'settings' => 'general',
+			'tools'    => 'test',
+		];
+		$initial_tab  = '' !== $tab ? $tab : ( $default_tabs[ $initial_view ] ?? '' );
+
+		$css_path = CORE_SMTP_PLUGIN_DIR . 'assets/build/admin.css';
+		$js_path  = CORE_SMTP_PLUGIN_DIR . 'assets/build/admin.js';
+		$css_ver  = file_exists( $css_path ) ? (string) filemtime( $css_path ) : CORE_SMTP_VERSION;
+		$js_ver   = file_exists( $js_path ) ? (string) filemtime( $js_path ) : CORE_SMTP_VERSION;
+
+		wp_enqueue_style( 'core-smtp-admin', CORE_SMTP_PLUGIN_URL . 'assets/build/admin.css', [], $css_ver );
+		wp_enqueue_script( 'core-smtp-admin', CORE_SMTP_PLUGIN_URL . 'assets/build/admin.js', [], $js_ver, true );
+		wp_localize_script(
+			'core-smtp-admin',
+			'coreSmtpApp',
+			[
+				'restUrl'         => esc_url_raw( rest_url( 'core-smtp/v1' ) ),
+				'nonce'           => wp_create_nonce( 'wp_rest' ),
+				'initialView'     => $initial_view,
+				'initialTab'      => $initial_tab,
+				'initialLogId'    => $email_id,
+				'wizardCompleted' => $wizard_completed,
+			]
+		);
+	}
+
+	public function plugin_action_links( array $links ): array {
+		array_unshift(
+			$links,
+			'<a href="' . esc_url( admin_url( 'admin.php?page=core-smtp-settings' ) ) . '">' . esc_html__( 'Settings', 'core-smtp' ) . '</a>'
+		);
+		return $links;
+	}
+
+	/**
+	 * Handle non-SPA direct endpoints: Summary Report preview and OAuth2 callbacks.
+	 */
+	public function handle_actions(): void {
+		if ( ! current_user_can( core_smtp()->get_capability_manage_options() ) ) {
+			return;
+		}
+
+		// Summary report preview.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['page'], $_GET['mode'] ) && self::SLUG === $_GET['page'] && 'summary_report_preview' === $_GET['mode'] ) {
+			echo ( new Reports() )->render_summary_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			exit;
+		}
+
+		// OAuth2 callback (`page=core-smtp&tab=auth&code=...&state=...`).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['tab'], $_GET['code'], $_GET['state'] ) && 'auth' === $_GET['tab'] ) {
+			$state_parts = explode( '|', sanitize_text_field( wp_unslash( $_GET['state'] ) ), 3 );
+			if ( 3 === count( $state_parts ) && wp_verify_nonce( $state_parts[1], 'core_smtp_oauth_' . $state_parts[0] ) ) {
+				$conn = core_smtp()->get_connections_manager()->get_connection( $state_parts[2], true );
+				$auth = Loader::get_auth( $state_parts[0], $conn );
+				if ( $auth ) {
+					$res = $auth->handle_callback( sanitize_text_field( wp_unslash( $_GET['code'] ) ) );
+					WP::add_admin_notice(
+						$res['ok'] ? __( 'OAuth authorization succeeded.', 'core-smtp' ) : (string) ( $res['error'] ?? __( 'OAuth failed.', 'core-smtp' ) ),
+						$res['ok'] ? WP::ADMIN_NOTICE_SUCCESS : WP::ADMIN_NOTICE_ERROR
+					);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Render React SPA mount container for all Core SMTP admin screens.
+	 */
+	private function render_react_mount(): void {
+		echo '<div id="core-smtp-root" class="wrap"></div>';
+	}
+
+	public function render_dashboard_page(): void {
+		$this->render_react_mount();
+	}
+
+	public function render_settings_page(): void {
+		$this->render_react_mount();
+	}
+
+	public function render_reports_page(): void {
+		$this->render_react_mount();
+	}
+
+	public function render_tools_page(): void {
+		$this->render_react_mount();
+	}
+}

@@ -1,0 +1,107 @@
+# Changelog
+
+All notable changes to **Core SMTP** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions correspond to the project's GSD (Get Shit Done) milestones and phases tracked in [`.planning/ROADMAP.md`](.planning/ROADMAP.md).
+
+---
+
+## [Unreleased] — Post-v5.0 Enhancements
+
+### Added
+- **Draggable & Resizable Dashboard Widgets** ([`DashboardView.jsx`](assets/src/views/DashboardView.jsx), [`RestController.php`](src/Admin/RestController.php), [`UI.jsx`](assets/src/components/UI.jsx)):
+  - Converted all 7 Dashboard sections (`metrics`, `delivery_volume`, `domain_status`, `recent_activity`, `connections`, `queue_status`, `top_sources`) into a 12-column interactive grid (`[data-widget-drag-handle]` and `[data-widget-resize-handle]`).
+  - Added pointer and keyboard drag-to-reorder plus corner resize (`3`–`12` columns wide, `180px`–`900px` height, double-click corner to reset height) with a live dimension indicator and responsive KPI layout inside `metrics`.
+  - Added `POST /core-smtp/v1/admin/dashboard/layout` (`save_dashboard_layout`) storing sanitized layouts in `core_smtp_dashboard_layout` user meta with `localStorage` hydration and a **Reset Layout** header action.
+- **Dashboard Current Domain Status Widget** ([`DashboardView.jsx`](assets/src/views/DashboardView.jsx), [`RestController.php`](src/Admin/RestController.php), [`DomainChecker.php`](src/Admin/DomainChecker.php)):
+  - Displays the active sending domain (Primary `from_email` domain or `WP::get_site_domain()`), source pill (`From Email` / `Site Domain`), WordPress site caption when distinct, overall **`Pass` / `Issue`** badge, and per-record **MX / SPF / DKIM / DMARC** status rows.
+  - Caches automatic dashboard DNS lookups for 15 minutes (`core_smtp_dash_dns_*`) and adds a balanced 2-button footer (**Re-check DNS** via `?refresh_dns=1` and **DNS Checker**).
+- **Local DNS Domain Checker URL & Input Validation** ([`DomainChecker.php`](src/Admin/DomainChecker.php), [`RestController.php`](src/Admin/RestController.php), [`ToolsView.jsx`](assets/src/views/ToolsView.jsx)):
+  - Fixed `DomainChecker::extract_domain()` so URLs such as `https://example.com/` are parsed via `wp_parse_url()` rather than stripped into invalid strings (`httpsexample.com`).
+  - Added `DomainChecker::validate_input()` and `DomainChecker::is_valid_domain()` alongside client-side `validateDnsInput()` to reject full URLs, paths, spaces, missing TLDs, malformed emails, and invalid DKIM selectors, returning HTTP `400` from `/admin/tools/domain-check` and offering a 1-click **`Use "<domain>"`** button in the UI.
+- **Test Alerts Audit & Reliability Fixes** ([`Alerts.php`](src/Alerts/Alerts.php), [`RestController.php`](src/Admin/RestController.php), [`SettingsView.jsx`](assets/src/views/SettingsView.jsx)):
+  - Added `no_channels` detection with an explicit warning when zero alert channels are enabled, synced unsaved UI form edits on **Test Alerts**, added `esc_url_raw()` sanitization for alert webhook URLs via `build_alerts_update()`, added a **Direct Email Alert** connection selector with recursion prevention and error capture, and replaced raw `<pre>` JSON output with structured per-channel status cards.
+
+---
+
+## [5.0.0] — 2026-12-02 — Milestone v5.0: Unified Controls & Zinc-Violet Theme
+
+### Phase 16: Unified Checkbox/Toggle System & Zinc-Violet Theme (`16-01`)
+- Built accessible custom `<Checkbox />` primitive in `assets/src/components/UI.jsx` matching `<Toggle />` geometry, focus rings, and state tokens; replaced all raw browser checkboxes across `LogsView` and `ToolsView`.
+- Rolled out the unified **Zinc Neutral + Royal Violet (`#6D28D9` / `#7C3AED`)** palette across the vertical sidebar, bar charts, skeletons, cards, buttons, and all 6 SPA views.
+- Standardized heading-to-content spacing and button consistency across admin views.
+
+### Phase 17: Cross-PHP Tests, UI Review & Live Chrome UAT (`17-01`)
+- Verified automated PHP tests (`tests/run-tests.php`), WPCS static audit (`tests/wpcs-audit.php`), and React SSR tests (`tests/frontend-tests.mjs`).
+- Completed `.planning/phases/17-v5-verification-and-uat/17-UI-REVIEW.md` and live Chrome UAT in `17-UAT.md`.
+
+---
+
+## [4.0.0] — 2026-12-02 — Milestone v4.0: Vertical Sidebar Navigation & Unified Theme
+
+### Phase 14: Vertical Sidebar Navigation, Unified Theme & View Updates (`14-01`)
+- Replaced horizontal top tab navigation in `Shell.jsx` with a responsive vertical sidebar workspace and mobile drawer, including nested sub-navigation for **Settings** and **Tools**.
+- Synchronized SPA tab routing cleanly with browser URL query parameters (`page`, `tab`) and WordPress admin sidebar submenu active states.
+- Unified button, card, chart, and skeleton tokens across all views (`v4.0.0`).
+
+### Phase 15: Multi-PHP Verification, UI Audit & Live Chrome UAT (`15-01`)
+- Executed multi-PHP test verification, desktop/mobile UI review (`15-UI-REVIEW.md`), and live Chrome UAT (`15-UAT.md`).
+
+---
+
+## [3.0.0] — 2026-12-02 — Milestone v3.0: Contemporary Redesign, Fresh-Install Wizard & Hardening
+
+### Phase 10: UI Design Spec v3, Fresh-Install Wizard & Codebase Optimization (`10-01`)
+- Enforced strict **fresh-install-only** Setup Wizard behavior: activates redirect transient on new installs only, persists completion via `core_smtp_wizard_completed` on complete/dismiss, and clears redirect transients on plugin upgrades (`on_upgrader_process_complete`) so the wizard never reappears during updates.
+- Removed legacy v1.0 unused assets/dead methods and optimized admin asset loading (`Area.php`, `Core.php`, `RestController.php`).
+
+### Phase 11: Contemporary UI Redesign, 19 Provider Logos & Tailwind Skeletons (`11-01`)
+- Added inline SVG provider marks for all 19 mailers in `assets/src/components/MailerLogo.jsx`.
+- Added Tailwind `animate-pulse` skeleton loaders (`AppBootSkeleton`, `DashboardSkeleton`, `SettingsSkeleton`, `LogsSkeleton`, `ReportsSkeleton`, `ToolsSkeleton`) in `assets/src/components/Skeletons.jsx`.
+- Refreshed typography, card spacing, `BarChart.jsx`, and all 6 SPA views.
+
+### Phase 12: WPCS Audit, Cross-PHP Compatibility (8.3/8.4/8.5) & UI Review (`12-01`)
+- Added static WordPress Coding Standards, security (`ABSPATH`, sanitization, nonces), and conflict/footprint audit suite in `tests/wpcs-audit.php`.
+- Verified compatibility across PHP 8.3, 8.4, and 8.5 (`tests/run-tests.php`), JS/SSR tests, and `12-UI-REVIEW.md`.
+
+### Phase 13: Live WordPress Fresh-Install & Browser UAT (`13-01`)
+- Executed live WordPress fresh-install and upgrade simulation plus Chrome DevTools visual/functional UAT (`13-UAT.md`).
+
+---
+
+## [2.0.0] — 2026-12-02 — Milestone v2.0: Modern React 19 + Tailwind CSS v4 UX/UI & UAT
+
+### Phase 6: UI Design Contract & Admin REST API Backend (`06-01`)
+- Authored `06-UI-SPEC.md` and implemented `src/Admin/RestController.php` (`core-smtp/v1`) covering bootstrap telemetry, dashboard analytics, settings, preflight diagnostics, connection management, OAuth disconnect, Amazon SES identities, email logs CRUD/resend/recheck, reports, test email, DNS check, exports, importers, debug events, queue controls, and wizard endpoints.
+
+### Phase 7: React 19 + Tailwind CSS v4 Frontend & Build System (`07-01`)
+- Configured `package.json` with `react@19`, `react-dom@19`, `lucide-react`, `@tailwindcss/cli` v4, and `esbuild`.
+- Scoped Tailwind CSS utilities cleanly to `#core-smtp-root` (`assets/src/styles.css`) and built `DashboardView`, `SettingsView`, `LogsView`, `ReportsView`, `ToolsView`, and `WizardView` compiling to `assets/build/admin.css` and `assets/build/admin.js`.
+
+### Phase 8: Industrial Testing, PHP/JS Verification & GSD UI Review (`08-01`)
+- Expanded `tests/run-tests.php` to cover REST API permissions, payload masking, routing persistence, connections, and wizard lifecycle.
+- Added `tests/frontend-tests.mjs` for bundle scoping, REST client error handling, and React 19 SSR smoke verification; recorded `08-UI-REVIEW.md`.
+
+### Phase 9: Live WordPress Activation & End-to-End Browser UAT (`09-01`)
+- Activated plugin on live WordPress instance and completed full end-to-end browser UAT (`09-UAT.md`).
+
+---
+
+## [1.0.0] — 2026-12-02 — Milestone v1.0: Core Engine & Parity
+
+### Phase 1: Core Architecture, Pipeline, Routing, Queue & Email Controls (`01-01`)
+- Implemented PSR-4 plugin bootstrap (`core-smtp.php`, `src/Core.php`), `wp_mail()` interception (`MailCatcher`, `Processor`), PHP Sodium (`sodium_crypto_secretbox`) encrypted options (`Crypto`, `Options`), and `CORE_SMTP_ON` `wp-config.php` constants support.
+- Implemented Additional Connections, automatic Backup Connection failover, OR-of-AND Conditional Smart Routing, Async Email Queue (`core_smtp_queue`), Optimized Email Sending, sliding-window Rate Limiting, Debug Events, and 26 granular WordPress Core Email Controls.
+
+### Phase 2: Mailers, Preflight, Delivery Verification & Webhooks (`02-01`)
+- Implemented all 19 independent mailers including pure-PHP AWS SigV4 (Amazon SES), direct Google & Microsoft Graph OAuth2 (zero third-party proxy servers), Zoho Mail (7 regions), SMTP, and 12+ transactional API providers.
+- Added Preflight diagnostics, 12 delivery verification pollers, and 11 signed inbound webhooks.
+
+### Phase 3: Email Logs, Tracking, Exports, Importers, Alerts & Reports (`03-01`)
+- Implemented Email Logs & MD5-deduplicated Attachments, HMAC-SHA256 open & click tracking, formula-safe CSV / native OOXML XLSX / zipped RFC 2822 EML exports, WP Mail Logging & plugin settings importers, Weekly Summary Reports, and 7-channel SSRF-protected Failure/Bounce Alerts.
+
+### Phase 4: Admin UI, Dashboard, Wizard, Tools, Multisite, CLI & Compatibility (`04-01`)
+- Added Admin menu/submenus, Dashboard Widget, Setup Wizard, Local DNS Domain Checker (`dns_get_record`), Multisite network-wide configuration, WP Site Health checks, WP-CLI commands (`wp core-smtp`), and WordPress Abilities API (`AbilityRegistrar`).
+
+### Phase 5: Automated Testing, Syntax Verification & Hardening (`05-01`)
+- Established `php -l` syntax checks and standalone PHP verification suite (`tests/run-tests.php`).

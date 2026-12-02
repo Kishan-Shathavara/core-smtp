@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+vendor/
+assets/build/
+.planning/
+
+
+# Build / package manager logs & caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.phpunit.result.cache
+.phpcs.xml.cache
+
+# Environment & local overrides
+.env
+.env.local
+.env.*.local
+
+# OS & editor artifacts
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+/tmp/
+
+# Packaging & archives
+*.zip
+_stage/
+_ngi-stage/
+

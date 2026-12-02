@@ -1,0 +1,252 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import os from 'node:os';
+import * as esbuild from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const PLUGIN_ROOT = path.resolve(import.meta.dirname, '..');
+const BUILD_DIR = path.join(PLUGIN_ROOT, 'assets', 'build');
+const SRC_DIR = path.join(PLUGIN_ROOT, 'assets', 'src');
+
+test('Production CSS & JS bundles exist, are minified, and scope Tailwind to #core-smtp-root', () => {
+	const cssPath = path.join(BUILD_DIR, 'admin.css');
+	const jsPath = path.join(BUILD_DIR, 'admin.js');
+
+	assert.equal(fs.existsSync(cssPath), true, 'assets/build/admin.css must exist');
+	assert.equal(fs.existsSync(jsPath), true, 'assets/build/admin.js must exist');
+
+	const css = fs.readFileSync(cssPath, 'utf8');
+	const js = fs.readFileSync(jsPath, 'utf8');
+
+	assert.ok(css.length > 5000, 'Built Tailwind CSS bundle is non-trivial');
+	assert.ok(css.includes('#core-smtp-root'), 'CSS bundle scopes utilities/styles inside #core-smtp-root');
+	assert.equal(/(^|\n)\s*(body|html)\s*\{/i.test(css), false, 'CSS bundle does not leak bare html/body rules outside scope');
+
+	assert.ok(js.length > 100000, 'Built React 19 JS bundle is non-trivial');
+	assert.ok(js.includes('core-smtp-root'), 'JS bundle mounts to #core-smtp-root');
+	assert.equal(/^\s*import\s+/m.test(js), false, 'JS bundle has zero unbundled ESM import statements');
+});
+
+test('api.js builds WordPress REST URLs, injects X-WP-Nonce, and surfaces REST errors', async () => {
+	const { getConfig, apiRequest } = await import(pathToFileURL(path.join(SRC_DIR, 'api.js')).href);
+
+	const originalWindow = globalThis.window;
+	const originalFetch = globalThis.fetch;
+
+	try {
+		globalThis.window = {
+			coreSmtpApp: {
+				restUrl: 'https://example.test/wp-json/core-smtp/v1/',
+				nonce: 'nonce_abc123',
+				initialView: 'settings',
+				initialTab: 'routing',
+				initialLogId: 42,
+			},
+		};
+
+		const cfg = getConfig();
+		assert.equal(cfg.restUrl, 'https://example.test/wp-json/core-smtp/v1/');
+		assert.equal(cfg.nonce, 'nonce_abc123');
+		assert.equal(cfg.initialView, 'settings');
+		assert.equal(cfg.initialTab, 'routing');
+		assert.equal(cfg.initialLogId, 42);
+
+		const calls = [];
+		globalThis.fetch = async (url, opts) => {
+			calls.push({ url, opts });
+			return {
+				ok: true,
+				status: 200,
+				text: async () => JSON.stringify({ success: true, total: 7 }),
+			};
+		};
+
+		const res = await apiRequest('/admin/logs?page=2&status=3');
+		assert.equal(res.total, 7);
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].url, 'https://example.test/wp-json/core-smtp/v1/admin/logs?page=2&status=3');
+		assert.equal(calls[0].opts.headers['X-WP-Nonce'], 'nonce_abc123');
+
+		// Verify error surfacing on non-2xx JSON responses.
+		globalThis.fetch = async () => ({
+			ok: false,
+			status: 403,
+			text: async () => JSON.stringify({ message: 'Forbidden capability check' }),
+		});
+
+		await assert.rejects(
+			() => apiRequest('/admin/settings', { method: 'POST', body: { ok: false } }),
+			/Forbidden capability check/
+		);
+	} finally {
+		globalThis.window = originalWindow;
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test('All React 19 UI components and Views compile and SSR-render cleanly with zero runtime errors', async () => {
+	const cacheRoot = path.join(PLUGIN_ROOT, 'node_modules', '.cache');
+	fs.mkdirSync(cacheRoot, { recursive: true });
+	const tmpDir = fs.mkdtempSync(path.join(cacheRoot, 'core-smtp-react-ssr-'));
+
+	try {
+		// Compile source modules into node_modules/.cache directory with react/lucide-react externalized so Node resolves packages cleanly.
+	await esbuild.build({
+		entryPoints: [
+			path.join(SRC_DIR, 'components', 'UI.jsx'),
+			path.join(SRC_DIR, 'components', 'BarChart.jsx'),
+			path.join(SRC_DIR, 'components', 'Shell.jsx'),
+			path.join(SRC_DIR, 'components', 'MailerLogo.jsx'),
+			path.join(SRC_DIR, 'components', 'Skeletons.jsx'),
+			path.join(SRC_DIR, 'views', 'DashboardView.jsx'),
+			path.join(SRC_DIR, 'views', 'SettingsView.jsx'),
+			path.join(SRC_DIR, 'views', 'LogsView.jsx'),
+			path.join(SRC_DIR, 'views', 'ReportsView.jsx'),
+			path.join(SRC_DIR, 'views', 'ToolsView.jsx'),
+			path.join(SRC_DIR, 'views', 'WizardView.jsx'),
+			path.join(SRC_DIR, 'App.jsx'),
+		],
+		outdir: tmpDir,
+		outbase: SRC_DIR,
+		bundle: true,
+		format: 'esm',
+		jsx: 'automatic',
+		platform: 'node',
+		external: ['react', 'react-dom', 'lucide-react'],
+	});
+
+	const loadMod = (rel) => import(pathToFileURL(path.join(tmpDir, rel)).href);
+	const UI = await loadMod('components/UI.js');
+	const { default: BarChart } = await loadMod('components/BarChart.js');
+	const { default: Shell } = await loadMod('components/Shell.js');
+	const { default: MailerLogo } = await loadMod('components/MailerLogo.js');
+	const Skeletons = await loadMod('components/Skeletons.js');
+	const { default: DashboardView } = await loadMod('views/DashboardView.js');
+	const { default: SettingsView } = await loadMod('views/SettingsView.js');
+	const { default: LogsView } = await loadMod('views/LogsView.js');
+	const { default: ReportsView } = await loadMod('views/ReportsView.js');
+	const { default: ToolsView } = await loadMod('views/ToolsView.js');
+	const { default: WizardView } = await loadMod('views/WizardView.js');
+	const { default: App } = await loadMod('App.js');
+
+	const sampleBootstrap = {
+		version: '2.0.0',
+		site_name: 'Antigravity Test',
+		site_domain: 'antigravity-dev.test',
+		admin_email: 'admin@antigravity-dev.test',
+		is_multisite: false,
+		connections: [{ id: 'primary', name: 'Primary', mailer: 'smtp', title: 'Other SMTP', is_primary: true }],
+		providers: [
+			{
+				slug: 'smtp',
+				title: 'Other SMTP',
+				description: 'Standard SMTP server',
+				recommended: false,
+				supports: {},
+				fields: {
+					host: { type: 'text', label: 'SMTP Host', default: '' },
+					port: { type: 'number', label: 'SMTP Port', default: 587 },
+					auth: { type: 'toggle', label: 'Authentication', default: true },
+				},
+				has_oauth: false,
+				webhook_url: '',
+			},
+		],
+		control_sections: [{ title: 'Updates', fields: { dis_auto_updates_plugin_status: 'Disable plugin update emails' } }],
+		routing_properties: { subject: 'Email Subject', to_email: 'To Email' },
+		routing_operators: { c: 'Contains', '==': 'Is' },
+		alert_channels: { slack: { label: 'Slack', description: 'Webhook', webhook_field: 'webhook_url' } },
+		export_columns: { subject: 'Subject', status: 'Status' },
+		import_sources: [{ slug: 'easy-wp-smtp', label: 'Easy WP SMTP' }],
+		wp_mail_logging_count: 0,
+		missing_tables: [],
+	};
+
+	const uiHtml = renderToStaticMarkup(
+		React.createElement(
+			UI.Card,
+			{ title: 'System Status' },
+			React.createElement(UI.StatCard, { label: 'Delivered', value: 42, tone: 'emerald' }),
+			React.createElement(UI.StatusBadge, { status: 3, label: 'Delivered' }),
+			React.createElement(UI.Toggle, { label: 'Enable Logging', checked: true, onChange: () => {} }),
+			React.createElement(UI.Checkbox, { label: 'Include Subject', checked: true, onChange: () => {} }),
+			React.createElement(UI.Checkbox, { ariaLabel: 'Select partial', checked: false, indeterminate: true, onChange: () => {} }),
+			React.createElement(UI.Button, { variant: 'primary' }, 'Save Changes'),
+			React.createElement(UI.ConfirmModal, { open: true, title: 'Delete All?', message: 'Proceed?', onConfirm: () => {}, onCancel: () => {} })
+		)
+	);
+	assert.ok(uiHtml.includes('System Status') && uiHtml.includes('Delivered') && uiHtml.includes('Save Changes'));
+	assert.ok(uiHtml.includes('role="switch"') && uiHtml.includes('role="checkbox"') && uiHtml.includes('aria-checked="mixed"'));
+	// Ensure both Toggle and Checkbox share consistent active Violet palette tokens.
+	assert.equal((uiHtml.match(/bg-violet-600/g) || []).length >= 3, true, 'Toggle and Checkbox share consistent bg-violet-600 active colour');
+
+	const chartHtml = renderToStaticMarkup(
+		React.createElement(BarChart, {
+			series: [
+				{ date: '2026-12-01', delivered: 12, sent: 3, unsent: 1 },
+				{ date: '2026-12-02', delivered: 8, sent: 2, unsent: 0 },
+			],
+		})
+	);
+	assert.ok(chartHtml.includes('<svg') && chartHtml.includes('Delivered'));
+
+	const shellHtml = renderToStaticMarkup(
+		React.createElement(
+			Shell,
+			{ activeView: 'settings', activeSubTab: 'routing', onNavigate: () => {}, bootstrap: sampleBootstrap },
+			React.createElement('div', null, 'Main Slot')
+		)
+	);
+	assert.ok(shellHtml.includes('aria-label="Core SMTP Sidebar"'), 'Shell renders vertical sidebar landmark');
+	assert.ok(shellHtml.includes('Open navigation menu'), 'Shell includes responsive mobile navigation drawer trigger');
+	assert.ok(shellHtml.includes('Smart Routing') && shellHtml.includes('Primary Mailer'), 'Shell expands Settings sub-navigation cleanly inside vertical sidebar');
+	assert.ok(shellHtml.includes('Core SMTP') && shellHtml.includes('Main Slot') && shellHtml.includes('Other SMTP'));
+	assert.equal(shellHtml.includes('>Wizard<'), false, 'Shell hides Setup Wizard from persistent navigation during normal usage');
+
+	// Verify all 19 mailer SVG brand logos render cleanly without external image assets.
+	const allMailers = [
+		'mail', 'smtp', 'sendlayer', 'smtpcom', 'brevo', 'amazonses', 'gmail', 'outlook',
+		'mailgun', 'sendgrid', 'postmark', 'sparkpost', 'zoho', 'mailersend', 'mailjet',
+		'mandrill', 'resend', 'elasticemail', 'smtp2go',
+	];
+	for (const slug of allMailers) {
+		const logoHtml = renderToStaticMarkup(React.createElement(MailerLogo, { slug, size: 'md' }));
+		assert.ok(logoHtml.includes('<svg') && !logoHtml.includes('<img'), `MailerLogo renders inline SVG mark for ${slug}`);
+	}
+
+	// Verify Tailwind CSS animate-pulse skeleton states across all views.
+	for (const skName of [
+		'AppBootSkeleton',
+		'DashboardSkeleton',
+		'SettingsSkeleton',
+		'LogsSkeleton',
+		'LogDetailSkeleton',
+		'ReportsSkeleton',
+		'ToolsSkeleton',
+	]) {
+		const skHtml = renderToStaticMarkup(React.createElement(Skeletons[skName]));
+		assert.ok(skHtml.includes('animate-pulse'), `${skName} renders Tailwind animate-pulse skeleton UI`);
+	}
+
+	// Render every lazy/initial view cleanly in SSR mode (initial loading / mount tree).
+	for (const [name, Comp, props] of [
+		['DashboardView', DashboardView, { bootstrap: sampleBootstrap, onNavigate: () => {}, notify: () => {} }],
+		['SettingsView', SettingsView, { bootstrap: sampleBootstrap, activeTab: 'general', onTabChange: () => {}, onBootstrapRefresh: () => {}, notify: () => {} }],
+		['LogsView', LogsView, { initialLogId: 0, notify: () => {} }],
+		['ReportsView', ReportsView, { notify: () => {} }],
+		['ToolsView', ToolsView, { bootstrap: sampleBootstrap, activeTab: 'test', onTabChange: () => {}, onBootstrapRefresh: () => {}, notify: () => {} }],
+		['WizardView', WizardView, { bootstrap: sampleBootstrap, onComplete: () => {}, onBootstrapRefresh: () => {}, notify: () => {} }],
+		['App', App, {}],
+	]) {
+		const html = renderToStaticMarkup(React.createElement(Comp, props));
+		assert.equal(typeof html, 'string', `${name} rendered to HTML cleanly`);
+		assert.ok(html.length > 20, `${name} produced non-empty HTML output`);
+	}
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

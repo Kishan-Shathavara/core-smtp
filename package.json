@@ -1,0 +1,22 @@
+{
+  "name": "core-smtp",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:css": "tailwindcss -i assets/src/styles.css -o assets/build/admin.css --minify",
+    "build:js": "esbuild assets/src/index.jsx --bundle --minify --jsx=automatic --platform=browser --target=es2020 --outfile=assets/build/admin.js",
+    "build": "npm run build:css && npm run build:js",
+    "test": "node tests/frontend-tests.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

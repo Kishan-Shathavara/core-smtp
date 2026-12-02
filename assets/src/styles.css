@@ -1,0 +1,66 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@source "../src";
+
+#core-smtp-root {
+	@import "tailwindcss/utilities.css";
+	font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+	color: #18181b;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+#core-smtp-root *,
+#core-smtp-root *::before,
+#core-smtp-root *::after {
+	box-sizing: border-box;
+}
+
+#core-smtp-root input[type="text"],
+#core-smtp-root input[type="email"],
+#core-smtp-root input[type="password"],
+#core-smtp-root input[type="url"],
+#core-smtp-root input[type="number"],
+#core-smtp-root input[type="search"],
+#core-smtp-root input[type="date"],
+#core-smtp-root select,
+#core-smtp-root textarea {
+	max-width: 100%;
+	min-height: 38px;
+	box-shadow: none;
+}
+
+#core-smtp-root select {
+	padding-right: 2rem !important;
+	padding-inline-end: 2rem !important;
+}
+
+#core-smtp-root button[role="checkbox"],
+#core-smtp-root button[role="switch"] {
+	padding: 0 !important;
+}
+
+#core-smtp-root input[type="checkbox"] {
+	accent-color: #7c3aed;
+}
+
+#core-smtp-root button:focus-visible,
+#core-smtp-root a:focus-visible,
+#core-smtp-root input:focus-visible,
+#core-smtp-root select:focus-visible,
+#core-smtp-root textarea:focus-visible {
+	outline: 2px solid #7c3aed;
+	outline-offset: 2px;
+}
+
+/* Offset WP Admin bar when fixed/sticky overlays render */
+#core-smtp-root .core-smtp-drawer-backdrop {
+	top: 32px;
+}
+@media (max-width: 782px) {
+	#core-smtp-root .core-smtp-drawer-backdrop {
+		top: 46px;
+	}
+}
