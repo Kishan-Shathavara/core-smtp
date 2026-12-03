@@ -30,6 +30,9 @@ class Email {
 	public ?array $data = null;
 
 	public int $status = self::STATUS_QUEUED;
+	public int $attempts = 0;
+	public ?string $last_error = null;
+	public ?string $next_retry_at = null;
 	public string $date_enqueued = '';
 	public ?string $date_processed = null;
 
@@ -41,10 +44,13 @@ class Email {
 	 * @return self
 	 */
 	public static function from_row( $row ): self {
-		$row                 = (array) $row;
-		$email               = new self();
-		$email->id           = (int) ( $row['id'] ?? 0 );
-		$email->status       = (int) ( $row['status'] ?? self::STATUS_QUEUED );
+		$row                  = (array) $row;
+		$email                = new self();
+		$email->id            = (int) ( $row['id'] ?? 0 );
+		$email->status        = (int) ( $row['status'] ?? self::STATUS_QUEUED );
+		$email->attempts      = (int) ( $row['attempts'] ?? 0 );
+		$email->last_error    = isset( $row['last_error'] ) ? (string) $row['last_error'] : null;
+		$email->next_retry_at = isset( $row['next_retry_at'] ) ? (string) $row['next_retry_at'] : null;
 		$email->date_enqueued = (string) ( $row['date_enqueued'] ?? '' );
 		$email->date_processed = isset( $row['date_processed'] ) ? (string) $row['date_processed'] : null;
 
@@ -78,10 +84,13 @@ class Email {
 		$fields = [
 			'data'           => null === $this->data ? null : wp_json_encode( $this->data ),
 			'status'         => $this->status,
+			'attempts'       => $this->attempts,
+			'last_error'     => $this->last_error,
+			'next_retry_at'  => $this->next_retry_at,
 			'date_enqueued'  => '' !== $this->date_enqueued ? $this->date_enqueued : gmdate( 'Y-m-d H:i:s' ),
 			'date_processed' => $this->date_processed,
 		];
-		$formats = [ '%s', '%d', '%s', '%s' ];
+		$formats = [ '%s', '%d', '%d', '%s', '%s', '%s', '%s' ];
 
 		if ( $this->id > 0 ) {
 			$wpdb->update( $table, $fields, [ 'id' => $this->id ], $formats, [ '%d' ] ); // phpcs:ignore WordPress.DB

@@ -1,15 +1,16 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import { apiRequest, getConfig } from './api';
 import Shell from './components/Shell';
 import { ToastContainer } from './components/UI';
 import { AppBootSkeleton } from './components/Skeletons';
-import DashboardView from './views/DashboardView';
-import SettingsView from './views/SettingsView';
-import LogsView from './views/LogsView';
-import ReportsView from './views/ReportsView';
-import ToolsView from './views/ToolsView';
-import DocsView from './views/DocsView';
-import WizardView from './views/WizardView';
+
+const DashboardView = lazy(() => import('./views/DashboardView'));
+const SettingsView = lazy(() => import('./views/SettingsView'));
+const LogsView = lazy(() => import('./views/LogsView'));
+const ReportsView = lazy(() => import('./views/ReportsView'));
+const ToolsView = lazy(() => import('./views/ToolsView'));
+const DocsView = lazy(() => import('./views/DocsView'));
+const WizardView = lazy(() => import('./views/WizardView'));
 
 const PAGE_SLUGS = {
 	dashboard: 'core-smtp',
@@ -65,6 +66,13 @@ export default function App() {
 	const [inspectLogId, setInspectLogId] = useState(cfg.initialLogId ? Number(cfg.initialLogId) : null);
 	const [bootstrap, setBootstrap] = useState(null);
 	const [toasts, setToasts] = useState([]);
+	const [theme, setTheme] = useState(() => {
+		try {
+			return typeof window !== 'undefined' ? window.localStorage?.getItem('core_smtp_theme') || 'light' : 'light';
+		} catch {
+			return 'light';
+		}
+	});
 
 	const notify = useCallback((message, type = 'info') => {
 		const id = `${Date.now()}-${Math.random()}`;
@@ -78,6 +86,14 @@ export default function App() {
 		try {
 			const res = await apiRequest('/admin/bootstrap');
 			setBootstrap(res);
+			if (res.theme && (res.theme === 'light' || res.theme === 'dark')) {
+				setTheme(res.theme);
+				try {
+					window.localStorage?.setItem('core_smtp_theme', res.theme);
+				} catch {
+					// Ignore storage restrictions.
+				}
+			}
 			if (res.wizard_completed) {
 				setActiveView((cur) => (cur === 'wizard' ? 'dashboard' : cur));
 			}
@@ -85,6 +101,37 @@ export default function App() {
 			notify(e.message, 'error');
 		}
 	}, [notify]);
+
+	const handleToggleTheme = useCallback(async () => {
+		const next = theme === 'dark' ? 'light' : 'dark';
+		setTheme(next);
+		try {
+			window.localStorage?.setItem('core_smtp_theme', next);
+		} catch {
+			// Ignore storage restrictions.
+		}
+		try {
+			await apiRequest('/admin/settings', {
+				method: 'POST',
+				body: { general: { theme: next } },
+			});
+		} catch {
+			// Optimistic local toggle still persists in localStorage cleanly.
+		}
+	}, [theme]);
+
+	const handleSelectSite = useCallback(async (siteId) => {
+		try {
+			await apiRequest('/admin/multisite/select-site', {
+				method: 'POST',
+				body: { site_id: siteId },
+			});
+			await refreshBootstrap();
+			notify(`Switched active Multisite target to Site #${siteId}.`, 'success');
+		} catch (e) {
+			notify(e.message, 'error');
+		}
+	}, [refreshBootstrap, notify]);
 
 	useEffect(() => {
 		refreshBootstrap();
@@ -128,11 +175,19 @@ export default function App() {
 					: null;
 
 	return (
-		<Shell activeView={effectiveView} activeSubTab={activeSubTab} onNavigate={navigate} bootstrap={bootstrap}>
+		<Shell
+			activeView={effectiveView}
+			activeSubTab={activeSubTab}
+			onNavigate={navigate}
+			bootstrap={bootstrap}
+			theme={theme}
+			onToggleTheme={handleToggleTheme}
+			onSelectSite={handleSelectSite}
+		>
 			{!bootstrap ? (
 				<AppBootSkeleton />
 			) : (
-				<>
+				<Suspense fallback={<AppBootSkeleton />}>
 					{effectiveView === 'dashboard' && (
 						<DashboardView onNavigate={navigate} onInspectLog={handleInspectLog} notify={notify} />
 					)}
@@ -174,7 +229,7 @@ export default function App() {
 							refreshBootstrap={refreshBootstrap}
 						/>
 					)}
-				</>
+				</Suspense>
 			)}
 			<ToastContainer toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
 		</Shell>

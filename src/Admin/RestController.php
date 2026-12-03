@@ -22,8 +22,10 @@ use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Export\Handler as ExportHandler;
 use CoreSMTP\Logs\Importers\Importers;
 use CoreSMTP\Logs\Logs;
+use CoreSMTP\Logs\Suppression\Suppression;
 use CoreSMTP\Logs\Tracking\Tracking;
 use CoreSMTP\Logs\Webhooks\Webhooks;
+use CoreSMTP\Multisite\Multisite;
 use CoreSMTP\Options;
 use CoreSMTP\Providers\AmazonSES\Auth as SESAuth;
 use CoreSMTP\Providers\AuthAbstract;
@@ -52,7 +54,21 @@ class RestController {
 	 * @return bool
 	 */
 	public function check_permission(): bool {
-		return current_user_can( core_smtp()->get_capability_manage_options() );
+		$allowed = current_user_can( core_smtp()->get_capability_manage_options() );
+		if (
+			$allowed
+			&& is_multisite()
+			&& ! WP::use_global_plugin_settings()
+			&& current_user_can( 'manage_network_options' )
+			&& ! empty( $_SERVER['HTTP_X_CORE_SMTP_NETWORK_ADMIN'] )
+			&& function_exists( 'switch_to_blog' )
+		) {
+			$target_site = Multisite::get_selected_site_id();
+			if ( $target_site > 0 && get_current_blog_id() !== $target_site ) {
+				switch_to_blog( $target_site );
+			}
+		}
+		return $allowed;
 	}
 
 	/**
@@ -87,7 +103,14 @@ class RestController {
 			[ '/admin/tools/debug-events', 'DELETE', 'delete_debug_events' ],
 			[ '/admin/tools/queue', 'GET', 'get_queue_status' ],
 			[ '/admin/tools/queue/process', 'POST', 'process_queue' ],
+			[ '/admin/tools/queue/(?P<id>\d+)/send', 'POST', 'send_queued_item' ],
+			[ '/admin/tools/queue/(?P<id>\d+)', 'DELETE', 'delete_queued_item' ],
+			[ '/admin/tools/suppressions', 'GET', 'get_suppressions' ],
+			[ '/admin/tools/suppressions', 'POST', 'add_suppression' ],
+			[ '/admin/tools/suppressions/(?P<id>\d+)', 'DELETE', 'delete_suppression' ],
+			[ '/admin/webhooks/(?P<mailer>[a-z0-9]+)/register', 'POST', 'register_webhook' ],
 			[ '/admin/tools/test-alerts', 'POST', 'send_test_alerts' ],
+			[ '/admin/multisite/select-site', 'POST', 'select_multisite_site' ],
 			[ '/admin/wizard/complete', 'POST', 'complete_wizard' ],
 			[ '/admin/wizard/dismiss', 'POST', 'dismiss_wizard' ],
 		];
@@ -112,14 +135,15 @@ class RestController {
 		$providers = [];
 		foreach ( Loader::get_all_options() as $slug => $opt ) {
 			$providers[] = [
-				'slug'        => $slug,
-				'title'       => $opt->get_title(),
-				'description' => $opt->get_description(),
-				'recommended' => $opt->is_recommended(),
-				'supports'    => $opt->get_supports(),
-				'fields'      => $opt->get_fields_schema(),
-				'has_oauth'   => in_array( $slug, [ 'gmail', 'outlook', 'zoho' ], true ),
-				'webhook_url' => in_array( $slug, Webhooks::SUPPORTED_MAILERS, true ) ? Webhooks::get_webhook_url( $slug ) : '',
+				'slug'                      => $slug,
+				'title'                     => $opt->get_title(),
+				'description'               => $opt->get_description(),
+				'recommended'               => $opt->is_recommended(),
+				'supports'                  => $opt->get_supports(),
+				'fields'                    => $opt->get_fields_schema(),
+				'has_oauth'                 => in_array( $slug, [ 'gmail', 'outlook', 'zoho' ], true ),
+				'webhook_url'               => in_array( $slug, Webhooks::SUPPORTED_MAILERS, true ) ? Webhooks::get_webhook_url( $slug ) : '',
+				'can_auto_register_webhook' => in_array( $slug, Webhooks::AUTO_REGISTER_MAILERS, true ),
 			];
 		}
 
@@ -131,6 +155,10 @@ class RestController {
 				'site_domain'           => WP::get_site_domain(),
 				'admin_email'           => get_option( 'admin_email', '' ),
 				'is_multisite'          => is_multisite(),
+				'network_wide'          => WP::use_global_plugin_settings(),
+				'selected_site_id'      => is_multisite() ? Multisite::get_selected_site_id() : 0,
+				'multisite_sites'       => ( is_multisite() && current_user_can( 'manage_network_options' ) ) ? Multisite::get_sites_list() : [],
+				'theme'                 => (string) Options::init()->get( 'general', 'theme', 'light' ),
 				'providers'             => $providers,
 				'connections'           => $this->serialize_connections(),
 				'control_sections'      => Control::get_sections(),
@@ -537,15 +565,19 @@ class RestController {
 			$global_update['control'] = $ctrl;
 		}
 		if ( isset( $body['general'] ) && is_array( $body['general'] ) ) {
+			$cur_g                    = $global->get_group( 'general' );
 			$g                        = $body['general'];
+			$raw_theme                = sanitize_key( (string) ( $g['theme'] ?? ( $cur_g['theme'] ?? 'light' ) ) );
 			$global_update['general'] = [
-				'do_not_send'                    => ! empty( $g['do_not_send'] ),
-				'email_delivery_errors_hidden'   => ! empty( $g['email_delivery_errors_hidden'] ),
-				'dashboard_widget_hidden'        => ! empty( $g['dashboard_widget_hidden'] ),
-				'summary_report_email_disabled'  => ! empty( $g['summary_report_email_disabled'] ),
-				'optimize_email_sending_enabled' => ! empty( $g['optimize_email_sending_enabled'] ),
-				'uninstall'                      => ! empty( $g['uninstall'] ),
-				'network_wide'                   => ! empty( $g['network_wide'] ),
+				'do_not_send'                    => array_key_exists( 'do_not_send', $g ) ? ! empty( $g['do_not_send'] ) : ! empty( $cur_g['do_not_send'] ),
+				'email_delivery_errors_hidden'   => array_key_exists( 'email_delivery_errors_hidden', $g ) ? ! empty( $g['email_delivery_errors_hidden'] ) : ! empty( $cur_g['email_delivery_errors_hidden'] ),
+				'dashboard_widget_hidden'        => array_key_exists( 'dashboard_widget_hidden', $g ) ? ! empty( $g['dashboard_widget_hidden'] ) : ! empty( $cur_g['dashboard_widget_hidden'] ),
+				'summary_report_email_disabled'  => array_key_exists( 'summary_report_email_disabled', $g ) ? ! empty( $g['summary_report_email_disabled'] ) : ! empty( $cur_g['summary_report_email_disabled'] ),
+				'optimize_email_sending_enabled' => array_key_exists( 'optimize_email_sending_enabled', $g ) ? ! empty( $g['optimize_email_sending_enabled'] ) : ! empty( $cur_g['optimize_email_sending_enabled'] ),
+				'auto_suppression'               => array_key_exists( 'auto_suppression', $g ) ? ! empty( $g['auto_suppression'] ) : (bool) ( $cur_g['auto_suppression'] ?? true ),
+				'theme'                          => in_array( $raw_theme, [ 'light', 'dark' ], true ) ? $raw_theme : 'light',
+				'uninstall'                      => array_key_exists( 'uninstall', $g ) ? ! empty( $g['uninstall'] ) : ! empty( $cur_g['uninstall'] ),
+				'network_wide'                   => array_key_exists( 'network_wide', $g ) ? ! empty( $g['network_wide'] ) : ! empty( $cur_g['network_wide'] ),
 			];
 		}
 		if ( isset( $body['rate_limit'] ) && is_array( $body['rate_limit'] ) ) {
@@ -733,10 +765,25 @@ class RestController {
 	}
 
 	public function resend_log( \WP_REST_Request $request ): \WP_REST_Response {
-		$id      = (int) $request->get_param( 'id' );
-		$body    = $request->get_json_params() ?: [];
-		$conn_id = sanitize_key( (string) ( $body['connection_id'] ?? 'primary' ) );
-		$ok      = Logs::resend( $id, $conn_id );
+		$id          = (int) $request->get_param( 'id' );
+		$body        = $request->get_json_params() ?: [];
+		$conn_id     = sanitize_key( (string) ( $body['connection_id'] ?? 'primary' ) );
+		$override_to = null;
+
+		if ( array_key_exists( 'to', $body ) && null !== $body['to'] && '' !== $body['to'] ) {
+			$raw_list    = is_array( $body['to'] ) ? $body['to'] : explode( ',', (string) $body['to'] );
+			$override_to = array_values(
+				array_filter(
+					array_map( static fn( $e ) => sanitize_email( trim( (string) $e ) ), $raw_list ),
+					'is_email'
+				)
+			);
+			if ( empty( $override_to ) ) {
+				return new \WP_REST_Response( [ 'ok' => false, 'message' => __( 'Please enter at least one valid recipient email address.', 'core-smtp' ) ], 400 );
+			}
+		}
+
+		$ok = Logs::resend( $id, $conn_id, $override_to );
 		return new \WP_REST_Response( [ 'ok' => $ok ], $ok ? 200 : 400 );
 	}
 
@@ -934,21 +981,107 @@ class RestController {
 			[
 				'enabled' => $queue->is_enabled(),
 				'pending' => $queue->count_queued_emails(),
+				'items'   => $queue->get_queued_items( 50 ),
 			],
 			200
 		);
 	}
 
 	public function process_queue(): \WP_REST_Response {
-		$processed = core_smtp()->get_queue()->process();
+		$queue     = core_smtp()->get_queue();
+		$processed = $queue->process();
 		return new \WP_REST_Response(
 			[
 				'ok'        => true,
 				'processed' => $processed,
-				'pending'   => core_smtp()->get_queue()->count_queued_emails(),
+				'pending'   => $queue->count_queued_emails(),
+				'items'     => $queue->get_queued_items( 50 ),
 			],
 			200
 		);
+	}
+
+	public function send_queued_item( \WP_REST_Request $request ): \WP_REST_Response {
+		$id    = absint( $request->get_param( 'id' ) );
+		$queue = core_smtp()->get_queue();
+		$ok    = $queue->send_email( $id );
+		return new \WP_REST_Response(
+			[
+				'ok'      => $ok,
+				'pending' => $queue->count_queued_emails(),
+				'items'   => $queue->get_queued_items( 50 ),
+			],
+			200
+		);
+	}
+
+	public function delete_queued_item( \WP_REST_Request $request ): \WP_REST_Response {
+		$id    = absint( $request->get_param( 'id' ) );
+		$queue = core_smtp()->get_queue();
+		$ok    = $queue->delete_queued_item( $id );
+		return new \WP_REST_Response(
+			[
+				'ok'      => $ok,
+				'pending' => $queue->count_queued_emails(),
+				'items'   => $queue->get_queued_items( 50 ),
+			],
+			$ok ? 200 : 404
+		);
+	}
+
+	public function get_suppressions( \WP_REST_Request $request ): \WP_REST_Response {
+		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$limit  = max( 1, min( 200, (int) ( $request->get_param( 'limit' ) ?: 50 ) ) );
+		$offset = max( 0, (int) ( $request->get_param( 'offset' ) ?: 0 ) );
+		return new \WP_REST_Response(
+			Suppression::query(
+				[
+					'search' => $search,
+					'limit'  => $limit,
+					'offset' => $offset,
+				]
+			),
+			200
+		);
+	}
+
+	public function add_suppression( \WP_REST_Request $request ): \WP_REST_Response {
+		$body   = $request->get_json_params() ?: [];
+		$email  = sanitize_email( (string) ( $body['email'] ?? '' ) );
+		$reason = sanitize_text_field( (string) ( $body['reason'] ?? __( 'Manually suppressed by administrator.', 'core-smtp' ) ) );
+		if ( ! is_email( $email ) ) {
+			return new \WP_REST_Response( [ 'ok' => false, 'message' => __( 'Please enter a valid email address.', 'core-smtp' ) ], 400 );
+		}
+		$ok = Suppression::add( $email, $reason, 'manual' );
+		return new \WP_REST_Response( array_merge( [ 'ok' => $ok ], Suppression::query( [ 'limit' => 50 ] ) ), $ok ? 201 : 400 );
+	}
+
+	public function delete_suppression( \WP_REST_Request $request ): \WP_REST_Response {
+		$id = absint( $request->get_param( 'id' ) );
+		$ok = Suppression::remove( $id );
+		return new \WP_REST_Response( [ 'ok' => $ok ], $ok ? 200 : 404 );
+	}
+
+	public function select_multisite_site( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! is_multisite() || ! current_user_can( 'manage_network_options' ) ) {
+			return new \WP_REST_Response( [ 'ok' => false ], 403 );
+		}
+		$body    = $request->get_json_params() ?: [];
+		$site_id = absint( $body['site_id'] ?? 0 );
+		if ( $site_id <= 0 ) {
+			return new \WP_REST_Response( [ 'ok' => false ], 400 );
+		}
+		Multisite::set_selected_site_id( $site_id );
+		return new \WP_REST_Response( [ 'ok' => true, 'selected_site_id' => $site_id ], 200 );
+	}
+
+	public function register_webhook( \WP_REST_Request $request ): \WP_REST_Response {
+		$mailer  = sanitize_key( (string) $request->get_param( 'mailer' ) );
+		$body    = $request->get_json_params() ?: [];
+		$conn_id = sanitize_key( (string) ( $body['connection_id'] ?? PrimaryConnection::ID ) );
+		$conn    = core_smtp()->get_connections_manager()->get_connection( $conn_id, true );
+		$res     = Webhooks::register_provider_webhook( $mailer, $conn );
+		return new \WP_REST_Response( $res, ! empty( $res['ok'] ) ? 200 : 400 );
 	}
 
 	/**

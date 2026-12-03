@@ -677,19 +677,40 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								</select>
 							</Field>
 							{currentProviderObj?.webhook_url && (
-								<div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-									<div className="flex items-center justify-between gap-2">
+								<div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-2">
+									<div className="flex flex-wrap items-center justify-between gap-2">
 										<p className="font-semibold text-slate-700 m-0">Webhook Callback URL ({currentProviderObj.title})</p>
-										<Button
-											size="sm"
-											variant="ghost"
-											onClick={() => {
-												navigator.clipboard?.writeText(currentProviderObj.webhook_url);
-												notify('Secured webhook URL copied.', 'info');
-											}}
-										>
-											<Copy className="w-3.5 h-3.5" /> Copy URL
-										</Button>
+										<div className="flex items-center gap-1.5">
+											<Button
+												size="sm"
+												variant="ghost"
+												onClick={() => {
+													navigator.clipboard?.writeText(currentProviderObj.webhook_url);
+													notify('Secured webhook URL copied.', 'info');
+												}}
+											>
+												<Copy className="w-3.5 h-3.5" /> Copy URL
+											</Button>
+											{currentProviderObj?.can_auto_register_webhook && (
+												<Button
+													size="sm"
+													variant="secondary"
+													onClick={async () => {
+														try {
+															const res = await apiRequest(`/admin/webhooks/${currentProviderObj.slug}/register`, {
+																method: 'POST',
+																body: { connection_id: selectedConn },
+															});
+															notify(res.message || 'Webhook registered!', res.ok ? 'success' : 'error');
+														} catch (err) {
+															notify(err.message, 'error');
+														}
+													}}
+												>
+													Auto-Register Webhook
+												</Button>
+											)}
+										</div>
 									</div>
 									<code className="block break-all text-slate-900">{currentProviderObj.webhook_url}</code>
 									<p className="text-[11px] text-slate-500 m-0">
@@ -933,6 +954,12 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								onChange={(v) => setSettings({ ...settings, general: { ...settings.general, optimize_email_sending_enabled: v } })}
 								label="Optimize Email Sending (Async Queue)"
 								description="Enqueue web-request emails into the database queue to speed up page responses."
+							/>
+							<Toggle
+								checked={settings.general?.auto_suppression ?? true}
+								onChange={(v) => setSettings({ ...settings, general: { ...settings.general, auto_suppression: v } })}
+								label="Auto-Suppress Hard Bounced Recipients"
+								description="Automatically add hard-bounced addresses from webhooks/verifiers to the Suppression List to protect sender reputation."
 							/>
 							<Toggle
 								checked={settings.general?.summary_report_email_disabled}

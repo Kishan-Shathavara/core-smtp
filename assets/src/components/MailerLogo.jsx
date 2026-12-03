@@ -35,6 +35,9 @@ const BRANDS = {
 	resend: { bg: 'bg-slate-950 text-white border-slate-800', title: 'Resend' },
 	elasticemail: { bg: 'bg-teal-50 text-teal-600 border-teal-200', title: 'Elastic Email' },
 	smtp2go: { bg: 'bg-emerald-50 text-emerald-600 border-emerald-200', title: 'SMTP2GO' },
+	zeptomail: { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', title: 'ZeptoMail' },
+	mailtrap: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', title: 'Mailtrap' },
+	scaleway: { bg: 'bg-purple-50 text-purple-700 border-purple-200', title: 'Scaleway TEM' },
 };
 
 function BrandGlyph({ slug, className }) {
@@ -183,6 +186,25 @@ function BrandGlyph({ slug, className }) {
 				<svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
 					<circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.9" />
 					<path d="M7.5 14.5c2-4 5.5-5.5 9.5-5.5m0 0l-2.5-2.2m2.5 2.2l-2.5 2.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+				</svg>
+			);
+		case 'zeptomail':
+			return (
+				<svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+					<path d="M6 6h12L6 18h12" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+				</svg>
+			);
+		case 'mailtrap':
+			return (
+				<svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+					<path d="M4 17V7l8 6 8-6v10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+				</svg>
+			);
+		case 'scaleway':
+			return (
+				<svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+					<path d="M12 4l7 4v8l-7 4-7-4V8l7-4z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+					<circle cx="12" cy="12" r="2.2" fill="currentColor" />
 				</svg>
 			);
 		default:

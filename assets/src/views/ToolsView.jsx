@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Send, Globe, Download, Upload, Bug, Clock, CheckCircle2, AlertTriangle, XCircle, Trash2 } from 'lucide-react';
+import { Send, Globe, Download, Upload, Bug, Clock, ShieldAlert, CheckCircle2, AlertTriangle, XCircle, Trash2 } from 'lucide-react';
 import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Field, Toggle, Checkbox, ConfirmModal } from '../components/UI';
 import { ToolsSkeleton } from '../components/Skeletons';
@@ -10,6 +10,7 @@ const TOOL_TABS = [
 	{ id: 'importers', label: 'Importers', icon: Upload },
 	{ id: 'debug-events', label: 'Debug Events', icon: Bug },
 	{ id: 'queue', label: 'Queue Monitor', icon: Clock },
+	{ id: 'suppressions', label: 'Suppressions', icon: ShieldAlert },
 ];
 
 const DNS_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9]{2,59})$/i;
@@ -107,9 +108,14 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 	const [debugLoading, setDebugLoading] = useState(false);
 	const [emailDebugEnabled, setEmailDebugEnabled] = useState(false);
 	const [debugRetention, setDebugRetention] = useState(2592000);
-	const [queueState, setQueueState] = useState({ enabled: false, pending: 0 });
+	const [queueState, setQueueState] = useState({ enabled: false, pending: 0, items: [] });
 	const [queueLoading, setQueueLoading] = useState(false);
 	const [confirmClearDebug, setConfirmClearDebug] = useState(false);
+	const [suppressions, setSuppressions] = useState({ items: [], total: 0 });
+	const [suppLoading, setSuppLoading] = useState(false);
+	const [suppSearch, setSuppSearch] = useState('');
+	const [suppEmail, setSuppEmail] = useState('');
+	const [suppReason, setSuppReason] = useState('');
 
 	const loadDebug = useCallback(async () => {
 		setDebugLoading(true);
@@ -140,10 +146,23 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 		}
 	}, [notify]);
 
+	const loadSuppressions = useCallback(async (searchTerm = suppSearch) => {
+		setSuppLoading(true);
+		try {
+			const res = await apiRequest(`/admin/tools/suppressions?search=${encodeURIComponent(searchTerm || '')}`);
+			setSuppressions({ items: res.items || [], total: res.total || 0 });
+		} catch (e) {
+			notify(e.message, 'error');
+		} finally {
+			setSuppLoading(false);
+		}
+	}, [notify, suppSearch]);
+
 	useEffect(() => {
 		if (activeSubTab === 'debug-events') loadDebug();
 		if (activeSubTab === 'queue') loadQueue();
-	}, [activeSubTab, loadDebug, loadQueue]);
+		if (activeSubTab === 'suppressions') loadSuppressions();
+	}, [activeSubTab, loadDebug, loadQueue, loadSuppressions]);
 
 	const sendTest = async (e) => {
 		e.preventDefault();
@@ -279,9 +298,56 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 	const processQueueNow = async () => {
 		try {
 			const res = await apiRequest('/admin/tools/queue/process', { method: 'POST' });
-			setQueueState({ enabled: queueState.enabled, pending: res.pending });
+			setQueueState({ enabled: queueState.enabled, pending: res.pending, items: res.items || [] });
 			notify(`Processed ${res.processed} queued email(s).`, 'success');
 			notifyLogsUpdated();
+		} catch (err) {
+			notify(err.message, 'error');
+		}
+	};
+
+	const sendQueueItemNow = async (id) => {
+		try {
+			const res = await apiRequest(`/admin/tools/queue/${id}/send`, { method: 'POST' });
+			setQueueState((prev) => ({ ...prev, pending: res.pending, items: res.items || [] }));
+			notify(res.ok ? `Queued email #${id} sent.` : `Queued email #${id} failed or scheduled for retry.`, res.ok ? 'success' : 'error');
+			notifyLogsUpdated();
+		} catch (err) {
+			notify(err.message, 'error');
+		}
+	};
+
+	const deleteQueueItem = async (id) => {
+		try {
+			const res = await apiRequest(`/admin/tools/queue/${id}`, { method: 'DELETE' });
+			setQueueState((prev) => ({ ...prev, pending: res.pending, items: res.items || [] }));
+			notify(`Queued email #${id} cancelled.`, 'success');
+		} catch (err) {
+			notify(err.message, 'error');
+		}
+	};
+
+	const addSuppression = async (e) => {
+		e.preventDefault();
+		try {
+			const res = await apiRequest('/admin/tools/suppressions', {
+				method: 'POST',
+				body: { email: suppEmail, reason: suppReason },
+			});
+			setSuppressions({ items: res.items || [], total: res.total || 0 });
+			setSuppEmail('');
+			setSuppReason('');
+			notify('Recipient added to Suppression List.', 'success');
+		} catch (err) {
+			notify(err.message, 'error');
+		}
+	};
+
+	const removeSuppression = async (id) => {
+		try {
+			await apiRequest(`/admin/tools/suppressions/${id}`, { method: 'DELETE' });
+			await loadSuppressions();
+			notify('Recipient unblocked from Suppression List.', 'success');
 		} catch (err) {
 			notify(err.message, 'error');
 		}
@@ -686,19 +752,148 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 
 			{activeSubTab === 'queue' && (
 				queueLoading ? <ToolsSkeleton /> : (
-				<Card title="Email Queue Monitor" subtitle="Inspect pending asynchronous sends and trigger immediate batch processing.">
-					<div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+				<Card
+					title="Email Queue Monitor"
+					subtitle="Inspect pending asynchronous sends, retry attempts, and dispatch or cancel individual rows."
+					action={<Button onClick={processQueueNow}>Process Queue Now</Button>}
+				>
+					<div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 mb-5">
 						<div>
 							<p className="text-sm font-semibold text-slate-900 m-0">
 								Queue Engine: {queueState.enabled ? 'Enabled' : 'Disabled'}
 							</p>
 							<p className="text-xs text-slate-500 m-0 mt-0.5">
-								{queueState.pending} queued email(s) awaiting dispatch
+								{queueState.pending} queued email(s) awaiting dispatch (transient errors auto-retry up to 3 times)
 							</p>
 						</div>
-						<Button onClick={processQueueNow}>Process Queue Now</Button>
+					</div>
+
+					<div className="overflow-x-auto -mx-5">
+						<table className="w-full text-left border-collapse text-sm">
+							<thead>
+								<tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/70">
+									<th className="py-2.5 px-5 font-medium">ID</th>
+									<th className="py-2.5 px-3 font-medium">Subject</th>
+									<th className="py-2.5 px-3 font-medium">Recipients</th>
+									<th className="py-2.5 px-3 font-medium">Retries / Next Run</th>
+									<th className="py-2.5 px-5 font-medium text-right">Actions</th>
+								</tr>
+							</thead>
+							<tbody className="divide-y divide-slate-100">
+								{!(queueState.items || []).length ? (
+									<tr><td colSpan={5} className="py-8 px-5 text-center text-slate-500">No pending emails in the queue.</td></tr>
+								) : (
+									queueState.items.map((item) => (
+										<tr key={item.id}>
+											<td className="py-3 px-5 tabular-nums text-xs text-slate-500">#{item.id}</td>
+											<td className="py-3 px-3 text-slate-800 font-medium">
+												<div>{item.subject}</div>
+												<div className="text-[11px] text-slate-500 font-normal">{item.initiator} · {item.date_enqueued}</div>
+												{item.last_error && (
+													<div className="text-[11px] text-rose-600 font-normal mt-0.5">{item.last_error}</div>
+												)}
+											</td>
+											<td className="py-3 px-3 text-xs text-slate-600">{(item.recipients || []).join(', ') || '—'}</td>
+											<td className="py-3 px-3 text-xs text-slate-600 tabular-nums">
+												{item.attempts > 0 ? (
+													<span>
+														Attempt {item.attempts}/3{item.next_retry_at ? ` · ${item.next_retry_at}` : ''}
+													</span>
+												) : 'Queued'}
+											</td>
+											<td className="py-3 px-5 text-right whitespace-nowrap space-x-1.5">
+												<Button size="sm" variant="secondary" onClick={() => sendQueueItemNow(item.id)}>
+													Send Now
+												</Button>
+												<Button size="sm" variant="danger" onClick={() => deleteQueueItem(item.id)}>
+													Cancel
+												</Button>
+											</td>
+										</tr>
+									))
+								)}
+							</tbody>
+						</table>
 					</div>
 				</Card>
+				)
+			)}
+
+			{activeSubTab === 'suppressions' && (
+				suppLoading ? <ToolsSkeleton /> : (
+				<div className="space-y-6">
+					<Card title="Bounce & Manual Suppression List" subtitle="Recipients on this list are blocked automatically from future non-test emails to protect your domain reputation.">
+						<form onSubmit={addSuppression} className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 pb-5 border-b border-slate-100 items-end">
+							<Field label="Email Address to Block">
+								<input
+									type="email"
+									required
+									placeholder="bounced@example.com"
+									value={suppEmail}
+									onChange={(e) => setSuppEmail(e.target.value)}
+									className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+								/>
+							</Field>
+							<Field label="Reason (optional)">
+								<input
+									type="text"
+									placeholder="Hard bounce / unsubscribed"
+									value={suppReason}
+									onChange={(e) => setSuppReason(e.target.value)}
+									className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+								/>
+							</Field>
+							<div>
+								<Button type="submit" className="w-full sm:w-auto">Add to Suppression List</Button>
+							</div>
+						</form>
+
+						<div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+							<span className="text-xs text-slate-600">{suppressions.total} suppressed address(es)</span>
+							<div className="flex gap-2">
+								<input
+									type="search"
+									value={suppSearch}
+									onChange={(e) => setSuppSearch(e.target.value)}
+									placeholder="Search email or reason..."
+									className="rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900"
+								/>
+								<Button size="sm" variant="secondary" onClick={() => loadSuppressions(suppSearch)}>Search</Button>
+							</div>
+						</div>
+
+						<div className="overflow-x-auto -mx-5">
+							<table className="w-full text-left border-collapse text-sm">
+								<thead>
+									<tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/70">
+										<th className="py-2.5 px-5 font-medium">Email</th>
+										<th className="py-2.5 px-3 font-medium">Source</th>
+										<th className="py-2.5 px-3 font-medium">Reason</th>
+										<th className="py-2.5 px-3 font-medium">Added</th>
+										<th className="py-2.5 px-5 font-medium text-right">Action</th>
+									</tr>
+								</thead>
+								<tbody className="divide-y divide-slate-100">
+									{!suppressions.items.length ? (
+										<tr><td colSpan={5} className="py-8 px-5 text-center text-slate-500">No suppressed recipients recorded.</td></tr>
+									) : (
+										suppressions.items.map((item) => (
+											<tr key={item.id}>
+												<td className="py-3 px-5 font-medium text-slate-900">{item.email}</td>
+												<td className="py-3 px-3 text-xs uppercase text-violet-700 font-semibold">{item.source}</td>
+												<td className="py-3 px-3 text-xs text-slate-600">{item.reason || '—'}</td>
+												<td className="py-3 px-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">{item.created_at}</td>
+												<td className="py-3 px-5 text-right">
+													<Button size="sm" variant="secondary" onClick={() => removeSuppression(item.id)}>Unblock</Button>
+												</td>
+											</tr>
+										))
+									)}
+								</tbody>
+							</table>
+						</div>
+					</Card>
+				</div>
 				)
 			)}
 

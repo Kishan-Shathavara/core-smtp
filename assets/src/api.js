@@ -12,7 +12,7 @@ export function getConfig() {
 }
 
 export async function apiRequest(path, { method = 'GET', body = null } = {}) {
-	const { restUrl, nonce } = getConfig();
+	const { restUrl, nonce, isNetworkAdmin } = getConfig();
 	const base = restUrl.replace(/\/$/, '');
 	const cleanPath = path.startsWith('/') ? path : `/${path}`;
 	const url = `${base}${cleanPath}`;
@@ -21,6 +21,9 @@ export async function apiRequest(path, { method = 'GET', body = null } = {}) {
 		'X-WP-Nonce': nonce,
 		Accept: 'application/json',
 	};
+	if (isNetworkAdmin) {
+		headers['X-Core-SMTP-Network-Admin'] = '1';
+	}
 
 	const opts = {
 		method,

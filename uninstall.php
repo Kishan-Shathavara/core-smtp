@@ -32,6 +32,7 @@ $cleanup_site = static function () use ( $wpdb ): void {
 		\CoreSMTP\Logs\Attachments\Attachments::get_email_attachments_table_name(),
 		\CoreSMTP\Logs\Tracking\Tracking::get_events_table_name(),
 		\CoreSMTP\Logs\Tracking\Tracking::get_links_table_name(),
+		\CoreSMTP\Logs\Suppression\Suppression::get_table_name(),
 	];
 
 	foreach ( $tables as $table ) {

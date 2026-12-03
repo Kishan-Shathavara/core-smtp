@@ -11,6 +11,7 @@ use CoreSMTP\Helpers\Crypto;
 use CoreSMTP\Helpers\Helpers;
 use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Logs;
+use CoreSMTP\Logs\Suppression\Suppression;
 use CoreSMTP\Options;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -39,6 +40,16 @@ class Webhooks {
 		'mailersend',
 		'mandrill',
 		'resend',
+	];
+
+	/**
+	 * Mailers supporting 1-click webhook subscription via REST API.
+	 */
+	const AUTO_REGISTER_MAILERS = [
+		'mailgun',
+		'brevo',
+		'resend',
+		'postmark',
 	];
 
 	/**
@@ -338,6 +349,15 @@ class Webhooks {
 		$email->save();
 
 		if ( Email::STATUS_UNSENT === $status ) {
+			if ( Options::init()->get( 'general', 'auto_suppression', true ) ) {
+				Suppression::add_from_bounce(
+					$email->people['to'] ?? [],
+					$email->error_text ?: __( 'Hard bounce via webhook', 'core-smtp' ),
+					'webhook',
+					$mailer,
+					$email->id
+				);
+			}
 			do_action( 'core_smtp_email_delivery_failed', $email );
 			do_action(
 				'core_smtp_trigger_hard_bounce_alert',
@@ -365,5 +385,108 @@ class Webhooks {
 			[ 'token' => self::get_webhook_token( $slug ) ],
 			rest_url( self::REST_NAMESPACE . '/webhooks/' . $slug )
 		);
+	}
+
+	/**
+	 * Register Core SMTP's webhook callback URL with supported provider APIs (Mailgun, Brevo, Resend, Postmark).
+	 *
+	 * @param string                              $mailer     Mailer slug.
+	 * @param \CoreSMTP\Connections\ConnectionInterface $connection Connection holding credentials.
+	 *
+	 * @return array{ok: bool, message: string, url: string}
+	 */
+	public static function register_provider_webhook( string $mailer, \CoreSMTP\Connections\ConnectionInterface $connection ): array {
+		$slug = sanitize_key( $mailer );
+		$url  = self::get_webhook_url( $slug );
+		$opts = $connection->get_options();
+
+		if ( ! in_array( $slug, self::AUTO_REGISTER_MAILERS, true ) ) {
+			return [
+				'ok'      => false,
+				'message' => __( 'Automatic webhook registration is not supported for this provider. Copy the callback URL manually.', 'core-smtp' ),
+				'url'     => $url,
+			];
+		}
+
+		$endpoint = '';
+		$headers  = [ 'Content-Type' => 'application/json', 'Accept' => 'application/json' ];
+		$body     = [];
+
+		if ( 'brevo' === $slug ) {
+			$key = (string) $opts->get( 'brevo', 'api_key', '' );
+			if ( '' === $key ) {
+				return [ 'ok' => false, 'message' => __( 'Save your Brevo API Key first.', 'core-smtp' ), 'url' => $url ];
+			}
+			$endpoint           = 'https://api.brevo.com/v3/webhooks';
+			$headers['api-key'] = $key;
+			$body               = [
+				'url'         => $url,
+				'description' => 'Core SMTP Delivery & Bounce Webhook',
+				'events'      => [ 'delivered', 'hardBounce', 'softBounce' ],
+				'type'        => 'transactional',
+			];
+		} elseif ( 'resend' === $slug ) {
+			$key = (string) $opts->get( 'resend', 'api_key', '' );
+			if ( '' === $key ) {
+				return [ 'ok' => false, 'message' => __( 'Save your Resend API Key first.', 'core-smtp' ), 'url' => $url ];
+			}
+			$endpoint                 = 'https://api.resend.com/webhooks';
+			$headers['Authorization'] = 'Bearer ' . $key;
+			$body                     = [
+				'endpoint' => $url,
+				'events'   => [ 'email.delivered', 'email.bounced' ],
+			];
+		} elseif ( 'postmark' === $slug ) {
+			$token = (string) $opts->get( 'postmark', 'server_api_token', '' );
+			if ( '' === $token ) {
+				return [ 'ok' => false, 'message' => __( 'Save your Postmark Server API Token first.', 'core-smtp' ), 'url' => $url ];
+			}
+			$endpoint                         = 'https://api.postmarkapp.com/webhooks';
+			$headers['X-Postmark-Server-Token'] = $token;
+			$body                             = [
+				'Url'      => $url,
+				'Triggers' => [
+					'Delivery' => [ 'Enabled' => true ],
+					'Bounce'   => [ 'Enabled' => true, 'IncludeContent' => false ],
+				],
+			];
+		} elseif ( 'mailgun' === $slug ) {
+			$key    = (string) $opts->get( 'mailgun', 'api_key', '' );
+			$domain = (string) $opts->get( 'mailgun', 'domain', '' );
+			$region = (string) $opts->get( 'mailgun', 'region', 'us' );
+			if ( '' === $key || '' === $domain ) {
+				return [ 'ok' => false, 'message' => __( 'Save your Mailgun Private API Key and Domain first.', 'core-smtp' ), 'url' => $url ];
+			}
+			$base                     = ( 'eu' === $region ) ? 'https://api.eu.mailgun.net' : 'https://api.mailgun.net';
+			$endpoint                 = $base . '/v3/domains/' . rawurlencode( $domain ) . '/webhooks';
+			$headers['Authorization'] = 'Basic ' . base64_encode( 'api:' . $key ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+			unset( $headers['Content-Type'] );
+			$body                     = [
+				'id'  => 'delivered',
+				'url' => $url,
+			];
+		}
+
+		$response = wp_safe_remote_post(
+			$endpoint,
+			[
+				'timeout' => 15,
+				'headers' => $headers,
+				'body'    => isset( $headers['Content-Type'] ) ? wp_json_encode( $body ) : $body,
+			]
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return [ 'ok' => false, 'message' => $response->get_error_message(), 'url' => $url ];
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code >= 200 && $code < 300 ) {
+			return [ 'ok' => true, 'message' => __( 'Webhook registered successfully with provider.', 'core-smtp' ), 'url' => $url ];
+		}
+
+		$resp_body = Helpers::json_decode_safe( wp_remote_retrieve_body( $response ) ) ?? [];
+		$err       = (string) ( $resp_body['message'] ?? $resp_body['Message'] ?? sprintf( __( 'Provider returned HTTP %d.', 'core-smtp' ), $code ) );
+		return [ 'ok' => false, 'message' => $err, 'url' => $url ];
 	}
 }

@@ -9,6 +9,7 @@ namespace CoreSMTP;
 
 use CoreSMTP\Connections\ConnectionInterface;
 use CoreSMTP\DebugEvents\DebugEvents;
+use CoreSMTP\Logs\Suppression\Suppression;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -147,6 +148,32 @@ class MailCatcher extends \PHPMailer\PHPMailer\PHPMailer implements MailCatcherI
 			do_action( 'core_smtp_mailcatcher_send_blocked', $this, $connection );
 			$connections->reset_mail_connection();
 			return false;
+		}
+
+		if ( ! $is_test && Options::init()->get( 'general', 'auto_suppression', true ) ) {
+			$raw_to     = $this->getToAddresses();
+			$to_emails  = array_column( $raw_to, 0 );
+			$suppressed = Suppression::find_suppressed( $to_emails );
+			if ( ! empty( $suppressed ) ) {
+				if ( count( $suppressed ) >= count( $to_emails ) ) {
+					$this->ErrorInfo = sprintf(
+						/* translators: %s: Suppressed recipient email(s). */
+						__( 'Recipient suppressed due to previous bounce or blocklist: %s', 'core-smtp' ),
+						implode( ', ', $suppressed )
+					);
+					do_action( 'core_smtp_mailcatcher_send_blocked', $this, $connection );
+					$connections->reset_mail_connection();
+					return false;
+				}
+				// Strip suppressed recipients while continuing delivery to valid addresses.
+				$suppressed_lower = array_map( 'strtolower', $suppressed );
+				$this->clearAddresses();
+				foreach ( $raw_to as $pair ) {
+					if ( ! in_array( strtolower( (string) ( $pair[0] ?? '' ) ), $suppressed_lower, true ) ) {
+						$this->addAddress( (string) $pair[0], (string) ( $pair[1] ?? '' ) );
+					}
+				}
+			}
 		}
 
 		// Enqueue non-test emails when queue is enabled for this call.

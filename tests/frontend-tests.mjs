@@ -26,9 +26,13 @@ test('Production CSS & JS bundles exist, are minified, and scope Tailwind to #co
 	assert.ok(css.includes('#core-smtp-root'), 'CSS bundle scopes utilities/styles inside #core-smtp-root');
 	assert.equal(/(^|\n)\s*(body|html)\s*\{/i.test(css), false, 'CSS bundle does not leak bare html/body rules outside scope');
 
-	assert.ok(js.length > 100000, 'Built React 19 JS bundle is non-trivial');
+	assert.ok(js.length > 50000, 'Built React 19 entry JS bundle is non-trivial');
 	assert.ok(js.includes('core-smtp-root'), 'JS bundle mounts to #core-smtp-root');
-	assert.equal(/^\s*import\s+/m.test(js), false, 'JS bundle has zero unbundled ESM import statements');
+	assert.equal(/from\s+["'][^./]/.test(js), false, 'JS bundle has zero unbundled bare package imports');
+	const chunksDir = path.join(BUILD_DIR, 'chunks');
+	assert.equal(fs.existsSync(chunksDir), true, 'Code-split chunks directory exists');
+	const chunks = fs.readdirSync(chunksDir).filter((f) => f.endsWith('.js'));
+	assert.ok(chunks.length >= 6, 'Lazy-loaded React views emit split JS chunks');
 });
 
 test('api.js builds WordPress REST URLs, injects X-WP-Nonce, and surfaces REST errors', async () => {

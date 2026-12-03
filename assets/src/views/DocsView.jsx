@@ -51,6 +51,9 @@ const MAILERS_REFERENCE = [
 	{ slug: 'resend', category: 'Dedicated Email Service', auth: 'API Key', notes: 'Simple modern email API with fast domain setup and automatic delivery checks.' },
 	{ slug: 'elasticemail', category: 'Dedicated Email Service', auth: 'API Key', notes: 'Affordable email API with attachment support and delivery verification.' },
 	{ slug: 'smtp2go', category: 'Dedicated Email Service', auth: 'API Key', notes: 'Easy-to-set-up global SMTP & API service with delivery confirmation.' },
+	{ slug: 'zeptomail', category: 'Dedicated Email Service', auth: 'Send Mail Token & Zoho Data Center', notes: 'Dedicated transactional email API from Zoho across all 7 regional data centers.' },
+	{ slug: 'mailtrap', category: 'Dedicated Email Service', auth: 'API Token & Optional Sandbox Inbox ID', notes: 'Send production transactional email cleanly—or enter a Sandbox Inbox ID to trap test mail.' },
+	{ slug: 'scaleway', category: 'Dedicated Email Service', auth: 'Secret Key, Project ID & EU Region', notes: 'GDPR-compliant European transactional email delivery across Paris, Amsterdam, or Warsaw.' },
 ];
 
 const WP_INTEGRATIONS_ROWS = [
@@ -66,7 +69,7 @@ const WP_INTEGRATIONS_ROWS = [
 const LOGGING_FEATURES_ROWS = [
 	{ name: 'What Each Email Status Means', location: 'Email Log Filter Tabs', desc: 'Delivered (confirmed in recipient inbox/opened/clicked) · Sent (accepted by your provider) · Awaiting Confirmation (checking with your API provider over the next few minutes) · Failed (stopped with an error you can inspect & retry) · Blocked (stopped safely because Do Not Send staging mode is ON).' },
 	{ name: 'Live Auto-Sync & Refresh', location: 'Top of Email Log', desc: 'New emails appear automatically every 5 seconds without reloading the page (and sync instantly across open tabs). You can turn Live Auto-Sync off or click Refresh anytime.' },
-	{ name: 'View Details, Resend & Bulk Actions', location: 'Email Log Table & Drawer', desc: 'Click any email subject to open a side panel showing who sent it, who received it, attachments, any error message, and a safe preview of the email itself. Resend or delete one email—or check multiple boxes to resend/delete in bulk.' },
+	{ name: 'View Details, Resend & Bulk Actions', location: 'Email Log Table & Drawer', desc: 'Click any email subject to inspect its full content, recipients, attachments, and error message. Resend to the original recipient, click "Resend to..." to deliver a copy to a different email address, or check multiple boxes to resend/delete in bulk.' },
 	{ name: 'Save Email Attachments', location: 'Settings → Logging & Webhooks', desc: 'Keeps a private copy of sent attachments (such as PDF invoices) in a protected folder without storing duplicate copies of identical files.' },
 	{ name: 'Open & Click Tracking', location: 'Settings → Logging & Webhooks', desc: 'Counts how many times recipients open your HTML emails and click links inside them. When someone opens or clicks, Core SMTP marks the email as Delivered. Note: external inboxes like Gmail cannot report opens if your site runs on a private local address (.test or .local).' },
 	{ name: 'Automatic Delivery & Bounce Updates', location: 'Background Checks & Webhooks', desc: 'For 12 API providers (SendLayer, SMTP.com, Brevo, Mailgun, Postmark, SparkPost, MailerSend, Mailjet, Mandrill, Resend, Elastic Email, SMTP2GO), Core SMTP checks delivery status automatically—and supports real-time notifications (webhooks) protected by a site-unique security token or Mailgun signature for 11 providers.' },
@@ -75,7 +78,8 @@ const LOGGING_FEATURES_ROWS = [
 
 const MISC_SETTINGS_ROWS = [
 	{ name: 'Safe Staging Mode (Do Not Send)', location: 'Settings → Misc & Rate Limits', desc: 'Pauses all normal outgoing WordPress emails when you are testing on a staging or copy of your website so real customers never receive test notifications by accident. Test emails still work.' },
-	{ name: 'Faster Pages (Async Email Queue)', location: 'Settings → Misc & Rate Limits', desc: 'Instead of making shoppers or form visitors wait while WordPress talks to your mail server, Core SMTP saves the email and sends up to 50 queued emails every minute in the background.' },
+	{ name: 'Faster Pages (Async Email Queue)', location: 'Settings → Misc & Rate Limits', desc: 'Instead of making shoppers or form visitors wait while WordPress talks to your mail server, Core SMTP saves the email and sends up to 50 queued emails every minute in the background—with automatic retry backoff (2m / 10m / 30m) on temporary server errors.' },
+	{ name: 'Auto-Suppress Hard Bounced Recipients', location: 'Settings → Misc & Rate Limits', desc: 'Automatically places hard-bounced addresses on the Suppression List so future non-test emails skip broken inboxes instead of hurting your sender reputation.' },
 	{ name: 'Sending Limits (Rate Limiting)', location: 'Settings → Misc & Rate Limits', desc: 'Set maximum limits per Minute, Hour, Day, Week, or Month (leave 0 for unlimited) so a sudden rush of emails does not get your mail account suspended. Extra emails wait safely in line.' },
 	{ name: 'Weekly Summary Email', location: 'Settings → Misc & Rate Limits', desc: 'Emails a friendly weekly report every Monday to your site admin email showing total sent, delivered, failed, and engaged emails. Toggle "Disable Weekly Summary Email" to turn it off.' },
 	{ name: 'Hide Dashboard Box or Top Bar Alerts', location: 'Settings → Misc & Rate Limits', desc: 'Clean up your WordPress workspace by hiding the Home screen email summary box or top black bar error badge if you prefer.' },
@@ -98,7 +102,8 @@ const TOOLS_REPORTS_ROWS = [
 	{ name: 'Download & Export Logs', location: 'Tools → Export Logs', desc: 'Export your email log history as an Excel spreadsheet (.xlsx), CSV file, or a ZIP folder of original .eml email files—filtered by date, status, search keyword, and only the columns you want.' },
 	{ name: 'Switch From Another SMTP Plugin (Importers)', location: 'Tools → Importers', desc: 'Already using WP Mail SMTP, Easy WP SMTP, Post SMTP, SMTP Mailer, Solid Mail, or FluentSMTP? Import your existing email settings in one click—and bring over old logs from WP Mail Logging too.' },
 	{ name: 'Troubleshooting Log (Debug Events)', location: 'Tools → Debug Events', desc: 'Keeps a clear list of every email error, tells you which plugin or theme triggered the email, and lets you configure Debug Retention (1 Day to Forever) cleanly on the same screen.' },
-	{ name: 'Waiting Emails (Queue Monitor)', location: 'Tools → Queue Monitor', desc: 'When Async Queue or Rate Limiting is enabled, check how many emails are waiting in line and click "Process Queue Now" to send them right away.' },
+	{ name: 'Waiting Emails (Queue Monitor)', location: 'Tools → Queue Monitor', desc: 'When Async Queue or Rate Limiting is enabled, inspect queued recipients, retry attempts, and errors—and click Send Now, Cancel, or Process Queue Now.' },
+	{ name: 'Bounce Suppression List', location: 'Tools → Suppressions', desc: 'View hard-bounced or manually blocked recipient addresses, search/add addresses to suppress, or click Unblock anytime to allow future emails again.' },
 	{ name: 'Charts & Weekly Digest Preview', location: 'Reports', desc: 'See 7, 30, or 90-day charts of Delivered vs. Failed mail, open/click totals, best-performing subject lines, which WordPress plugin sends the most mail, and preview the Weekly Summary email.' },
 ];
 
@@ -107,8 +112,8 @@ const CONSTANTS_GROUPS_ROWS = [
 	{ name: 'Sender & Primary Provider', location: 'mail group', desc: 'CORE_SMTP_MAIL_FROM, CORE_SMTP_MAIL_FROM_FORCE, CORE_SMTP_MAIL_FROM_NAME, CORE_SMTP_MAIL_FROM_NAME_FORCE, CORE_SMTP_MAILER, CORE_SMTP_SET_RETURN_PATH.' },
 	{ name: 'SMTP Server Details', location: 'smtp group', desc: 'CORE_SMTP_HOST, CORE_SMTP_PORT, CORE_SMTP_SSL ("tls", "ssl", or "none"), CORE_SMTP_AUTH, CORE_SMTP_AUTOTLS, CORE_SMTP_USER, CORE_SMTP_PASS.' },
 	{ name: 'OAuth2 & Amazon SES', location: 'gmail / outlook / zoho / amazonses', desc: 'CORE_SMTP_GMAIL_CLIENT_ID, _SECRET; CORE_SMTP_OUTLOOK_CLIENT_ID, _SECRET; CORE_SMTP_ZOHO_DOMAIN, _CLIENT_ID, _CLIENT_SECRET; CORE_SMTP_AMAZONSES_CLIENT_ID, _CLIENT_SECRET, _REGION.' },
-	{ name: 'Cloud API Providers', location: 'API keys & domains', desc: 'CORE_SMTP_SENDLAYER_API_KEY; CORE_SMTP_SMTPCOM_API_KEY, _CHANNEL; CORE_SMTP_BREVO_API_KEY, _DOMAIN; CORE_SMTP_MAILGUN_API_KEY, _DOMAIN, _REGION, _WEBHOOK_SIGNING_KEY; CORE_SMTP_SENDGRID_API_KEY, _DOMAIN; CORE_SMTP_POSTMARK_SERVER_API_TOKEN, _MESSAGE_STREAM; CORE_SMTP_SPARKPOST_API_KEY, _REGION; CORE_SMTP_MAILERSEND_API_KEY, _HAS_PRO_PLAN; CORE_SMTP_MAILJET_API_KEY, _SECRET_KEY; CORE_SMTP_MANDRILL_API_KEY; CORE_SMTP_RESEND_API_KEY; CORE_SMTP_ELASTICEMAIL_API_KEY; CORE_SMTP_SMTP2GO_API_KEY.' },
-	{ name: 'Logs, Queue, Rate Limits & Safety Locks', location: 'general / logs / debug / rate_limit', desc: 'CORE_SMTP_DO_NOT_SEND, CORE_SMTP_SUMMARY_REPORT_EMAIL_DISABLED, CORE_SMTP_OPTIMIZED_EMAIL_SENDING_ENABLED, CORE_SMTP_DEBUG_EVENTS_RETENTION_PERIOD, CORE_SMTP_LOGS_*, and CORE_SMTP_RATE_LIMIT_*.' },
+	{ name: 'Cloud API Providers', location: 'API keys & domains', desc: 'CORE_SMTP_SENDLAYER_API_KEY; CORE_SMTP_SMTPCOM_API_KEY, _CHANNEL; CORE_SMTP_BREVO_API_KEY, _DOMAIN; CORE_SMTP_MAILGUN_API_KEY, _DOMAIN, _REGION, _WEBHOOK_SIGNING_KEY; CORE_SMTP_SENDGRID_API_KEY, _DOMAIN; CORE_SMTP_POSTMARK_SERVER_API_TOKEN, _MESSAGE_STREAM; CORE_SMTP_SPARKPOST_API_KEY, _REGION; CORE_SMTP_MAILERSEND_API_KEY, _HAS_PRO_PLAN; CORE_SMTP_MAILJET_API_KEY, _SECRET_KEY; CORE_SMTP_MANDRILL_API_KEY; CORE_SMTP_RESEND_API_KEY; CORE_SMTP_ELASTICEMAIL_API_KEY; CORE_SMTP_SMTP2GO_API_KEY; CORE_SMTP_ZEPTOMAIL_{API_KEY,REGION}; CORE_SMTP_MAILTRAP_{API_KEY,SANDBOX_INBOX_ID}; CORE_SMTP_SCALEWAY_{SECRET_KEY,PROJECT_ID,REGION}.' },
+	{ name: 'Logs, Queue, Rate Limits & Safety Locks', location: 'general / logs / debug / rate_limit', desc: 'CORE_SMTP_DO_NOT_SEND, CORE_SMTP_AUTO_SUPPRESSION, CORE_SMTP_SUMMARY_REPORT_EMAIL_DISABLED, CORE_SMTP_OPTIMIZED_EMAIL_SENDING_ENABLED, CORE_SMTP_DEBUG_EVENTS_RETENTION_PERIOD, CORE_SMTP_LOGS_*, and CORE_SMTP_RATE_LIMIT_*.' },
 	{ name: 'Alert Channels (All 7)', location: 'alert_* groups', desc: 'CORE_SMTP_ALERT_EMAIL_SEND_TO, CORE_SMTP_ALERT_SLACK_WEBHOOK_URL, CORE_SMTP_ALERT_DISCORD_WEBHOOK_URL, CORE_SMTP_ALERT_TEAMS_WEBHOOK_URL, CORE_SMTP_ALERT_CUSTOM_WEBHOOK_URL, CORE_SMTP_ALERT_TWILIO_SMS_*, CORE_SMTP_ALERT_WHATSAPP_*.' },
 ];
 
@@ -433,7 +438,7 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 							<ScreenshotFrame
 								src={`${imgBase}settings-mailer.avif`}
 								title="Settings → Primary Mailer"
-								caption="Choose your From Email, From Name, and any of 19 built-in email providers."
+								caption="Choose your From Email, From Name, and any of 22 built-in email providers."
 								steps={[
 									'Set your From Email (example: you@yourdomain.com) and turn Force From Email ON so plugins cannot override it.',
 									'Turn Return Path ON so bounced emails return cleanly to your From address.',
@@ -783,9 +788,9 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 								<h3 className="text-sm font-semibold text-zinc-900 mb-3 mt-1">REST API, WordPress Abilities, Database Tables &amp; Hooks</h3>
 								<SettingTable
 									rows={[
-										{ name: '30 Admin REST Endpoints', location: 'core-smtp/v1/admin/*', desc: 'Powers the admin dashboard behind WordPress permissions and security nonces (/admin/bootstrap, /admin/dashboard, /admin/settings, /admin/preflight, /admin/connections, /admin/logs*, /admin/reports, /admin/tools/*, /admin/wizard/*).' },
+										{ name: 'Admin REST Endpoints (36+)', location: 'core-smtp/v1/admin/*', desc: 'Powers the admin dashboard behind WordPress permissions and security nonces (/admin/bootstrap, /admin/dashboard, /admin/settings, /admin/preflight, /admin/connections, /admin/logs*, /admin/reports, /admin/tools/suppressions*, /admin/tools/queue*, /admin/webhooks/{mailer}/register, /admin/multisite/select-site, /admin/wizard/*).' },
 										{ name: 'WordPress 6.9+ Abilities API', location: 'src/Abilities/AbilityRegistrar.php', desc: 'Registers read-only AI/automation abilities under category core-smtp: core-smtp/get-debug-events, core-smtp/list-email-logs, core-smtp/get-email-log, and core-smtp/get-email-stats.' },
-										{ name: '7 Custom Database Tables', location: 'src/Core.php::get_custom_db_tables()', desc: '{prefix}core_smtp_logs, {prefix}core_smtp_attachment_files, {prefix}core_smtp_email_attachments, {prefix}core_smtp_tracking_events, {prefix}core_smtp_tracking_links, {prefix}core_smtp_debug_events, and {prefix}core_smtp_queue (auto-repairable via Core::repair_db_tables()).' },
+										{ name: '8 Custom Database Tables', location: 'src/Core.php::get_custom_db_tables()', desc: '{prefix}core_smtp_logs, {prefix}core_smtp_attachment_files, {prefix}core_smtp_email_attachments, {prefix}core_smtp_tracking_events, {prefix}core_smtp_tracking_links, {prefix}core_smtp_suppressions, {prefix}core_smtp_debug_events, and {prefix}core_smtp_queue (auto-repairable via Core::repair_db_tables()).' },
 										{ name: 'Developer Filter & Action Hooks', location: 'src/MailCatcher.php & Services', desc: 'Actions: core_smtp_mailcatcher_send_blocked, core_smtp_mailcatcher_send_enqueued, core_smtp_mailcatcher_send_failed, core_smtp_trigger_failed_email_alert. Filters: core_smtp_capability_manage_options, core_smtp_queue_is_enabled, core_smtp_queue_process_count, core_smtp_reports_summary_send_to, core_smtp_webhooks_validate_signature.' },
 										{ name: 'Security & Isolation', location: 'Built-In Everywhere', desc: 'ABSPATH direct-access guards on every PHP file, SSRF IP filtering on custom webhooks, formula-safe CSV exports, sandboxed email previews, Sodium secret encryption, and Tailwind CSS v4 styles scoped to #core-smtp-root.' },
 									]}

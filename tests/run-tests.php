@@ -211,7 +211,7 @@ function plugin_basename( string $f ): string { return 'core-smtp/core-smtp.php'
 function wp_next_scheduled( string $hook, array $args = [] ) { return false; }
 function wp_schedule_event( int $ts, string $rec, string $hook, array $args = [] ): bool { return true; }
 function wp_schedule_single_event( int $ts, string $hook, array $args = [] ): bool { return true; }
-function wp_clear_scheduled_hook( string $hook ): void {}
+function wp_clear_scheduled_hook( string $hook, array $args = [] ): void {}
 function make_clickable( string $text ): string { return $text; }
 
 function wp_safe_remote_request( string $url, array $args = [] ) {
@@ -429,6 +429,9 @@ $apiMailerFixtures = [
 	'resend'       => [ [ 'api_key' => 're_1' ], 'api.resend.com', 200, '{"id":"re_id"}', 're_id' ],
 	'elasticemail' => [ [ 'api_key' => 'ee_1' ], 'api.elasticemail.com', 200, '{"TransactionID":"ee_id"}', 'ee_id' ],
 	'smtp2go'      => [ [ 'api_key' => 's2_1' ], 'api.smtp2go.com', 200, '{"data":{"email_id":"s2_id"}}', 's2_id' ],
+	'zeptomail'    => [ [ 'api_key' => 'zm_1', 'region' => 'eu' ], 'api.zeptomail.eu', 201, '{"data":[{"message_id":"zm_id"}]}', 'zm_id' ],
+	'mailtrap'     => [ [ 'api_key' => 'mt_1', 'sandbox_inbox_id' => '999' ], 'sandbox.api.mailtrap.io/api/send/999', 200, '{"success":true,"message_ids":["mt_id"]}', 'mt_id' ],
+	'scaleway'     => [ [ 'secret_key' => 'scw_1', 'project_id' => 'proj_1', 'region' => 'nl-ams' ], 'api.scaleway.com/transactional-email/v1alpha1/regions/nl-ams/emails', 200, '{"emails":[{"id":"scw_id"}]}', 'scw_id' ],
 ];
 
 foreach ( $apiMailerFixtures as $slug => [ $cfg, $hostSub, $statusCode, $respBody, $expectedId ] ) {
@@ -629,7 +632,7 @@ $GLOBALS['wpdb'] = new class {
 };
 
 $boot = $rest->get_bootstrap();
-assert_true( $boot instanceof WP_REST_Response && $boot->status === 200 && count( $boot->data['providers'] ?? [] ) === 19, 'RestController::get_bootstrap returns all 19 providers' );
+assert_true( $boot instanceof WP_REST_Response && $boot->status === 200 && count( $boot->data['providers'] ?? [] ) === 22, 'RestController::get_bootstrap returns all 22 providers' );
 assert_true( ! empty( $boot->data['control_sections'] ) && ! empty( $boot->data['alert_channels'] ) && ! empty( $boot->data['routing_properties'] ), 'RestController::get_bootstrap returns UI schemas & metadata' );
 
 $opts->set( [ 'smtp' => [ 'host' => 'smtp.rest-check.local', 'pass' => 'ultra-secret-pw' ] ] );
@@ -1121,6 +1124,188 @@ assert_true(
 	&& file_exists( dirname( __DIR__ ) . '/assets/images/core-smtp-logo.svg' ),
 	'Area::get_menu_icon returns the bundled Core SMTP SVG logo URL cleanly'
 );
+
+// 22. Phase 21-25: Suppression List, Queue Retry Backoff, Custom Resend, Multisite & Auto-Webhook.
+CoreSMTP\Logs\Suppression\Suppression::flush_cache();
+$origWpdb4 = $GLOBALS['wpdb'];
+$GLOBALS['cs_supp_rows'] = [];
+$GLOBALS['cs_queue_rows'] = [];
+$GLOBALS['wpdb'] = new class {
+	public string $prefix = 'wp_';
+	public int $insert_id = 0;
+	public function esc_like( string $t ): string { return addcslashes( $t, '_%\\' ); }
+	public function prepare( string $q, ...$a ): string {
+		$GLOBALS['cs_last_prep'] = [ $q, $a ];
+		return vsprintf( str_replace( [ '%d', '%s' ], [ '%d', "'%s'" ], $q ), $a );
+	}
+	public function get_var( string $q ) {
+		if ( false !== strpos( $q, 'core_smtp_suppressions' ) ) {
+			if ( false !== strpos( $q, 'COUNT(*)' ) ) {
+				return count( $GLOBALS['cs_supp_rows'] );
+			}
+			foreach ( $GLOBALS['cs_supp_rows'] as $row ) {
+				if ( false !== strpos( $q, "'" . $row['email'] . "'" ) ) {
+					return $row['id'];
+				}
+			}
+			return null;
+		}
+		if ( false !== strpos( $q, 'core_smtp_queue' ) && false !== strpos( $q, 'COUNT(*)' ) ) {
+			return count( array_filter( $GLOBALS['cs_queue_rows'], static fn( $r ) => (int) $r['status'] === 0 ) );
+		}
+		return 0;
+	}
+	public function get_row( string $q = '', $output = 'OBJECT' ) {
+		if ( false !== strpos( $q, 'core_smtp_queue' ) ) {
+			foreach ( $GLOBALS['cs_queue_rows'] as $r ) {
+				if ( false !== strpos( $q, 'id = ' . (int) $r['id'] ) ) {
+					return $r;
+				}
+			}
+		}
+		return null;
+	}
+	public function get_results( string $q, $output = 'OBJECT' ): array {
+		if ( false !== strpos( $q, 'core_smtp_suppressions' ) ) {
+			return array_values( $GLOBALS['cs_supp_rows'] );
+		}
+		if ( false !== strpos( $q, 'core_smtp_queue' ) ) {
+			return array_values( array_filter( $GLOBALS['cs_queue_rows'], static fn( $r ) => (int) $r['status'] === 0 ) );
+		}
+		return [];
+	}
+	public function insert( string $table, array $data, $format = null ) {
+		$this->insert_id++;
+		if ( false !== strpos( $table, 'core_smtp_suppressions' ) ) {
+			$data['id'] = $this->insert_id;
+			$GLOBALS['cs_supp_rows'][ $this->insert_id ] = $data;
+		} elseif ( false !== strpos( $table, 'core_smtp_queue' ) ) {
+			$data['id'] = $this->insert_id;
+			$GLOBALS['cs_queue_rows'][ $this->insert_id ] = $data;
+		}
+		return 1;
+	}
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) {
+		$id = (int) ( $where['id'] ?? 0 );
+		if ( false !== strpos( $table, 'core_smtp_suppressions' ) && isset( $GLOBALS['cs_supp_rows'][ $id ] ) ) {
+			$GLOBALS['cs_supp_rows'][ $id ] = array_merge( $GLOBALS['cs_supp_rows'][ $id ], $data );
+		} elseif ( false !== strpos( $table, 'core_smtp_queue' ) && isset( $GLOBALS['cs_queue_rows'][ $id ] ) ) {
+			$GLOBALS['cs_queue_rows'][ $id ] = array_merge( $GLOBALS['cs_queue_rows'][ $id ], $data );
+		}
+		return 1;
+	}
+	public function delete( string $table, array $where, $where_format = null ) {
+		$id = (int) ( $where['id'] ?? 0 );
+		if ( false !== strpos( $table, 'core_smtp_suppressions' ) ) {
+			unset( $GLOBALS['cs_supp_rows'][ $id ] );
+		} elseif ( false !== strpos( $table, 'core_smtp_queue' ) ) {
+			unset( $GLOBALS['cs_queue_rows'][ $id ] );
+		}
+		return 1;
+	}
+};
+
+$addSupp = $rest->add_suppression( new WP_REST_Request( [], [ 'email' => 'Bounced.User@Example.COM', 'reason' => '550 User unknown' ] ) );
+assert_true(
+	201 === $addSupp->status
+	&& CoreSMTP\Logs\Suppression\Suppression::is_suppressed( 'bounced.user@example.com' )
+	&& 1 === (int) ( $addSupp->data['total'] ?? 0 ),
+	'Phase 21: RestController & Suppression list normalize and persist bounced recipients'
+);
+
+$opts->set( [ 'general' => [ 'do_not_send' => false, 'auto_suppression' => true ] ] );
+$suppPm = new CoreSMTP\MailCatcher( true );
+$suppPm->setFrom( 'from@example.com' );
+$suppPm->addAddress( 'bounced.user@example.com' );
+$suppPm->Subject = 'Suppressed test';
+$suppPm->Body    = 'Hi';
+$suppBlockedOk   = false;
+$suppBlockHook   = static function () use ( &$suppBlockedOk ) { $suppBlockedOk = true; };
+add_action( 'core_smtp_mailcatcher_send_blocked', $suppBlockHook );
+$suppSendRes = $suppPm->send();
+remove_action( 'core_smtp_mailcatcher_send_blocked', $suppBlockHook );
+assert_true(
+	false === $suppSendRes && $suppBlockedOk && false !== strpos( $suppPm->ErrorInfo, 'bounced.user@example.com' ),
+	'Phase 21: MailCatcher blocks sends to suppressed recipients and sets clear ErrorInfo'
+);
+
+assert_true(
+	CoreSMTP\Queue\Queue::is_transient_error( 'SMTP Error 429: Too many requests' )
+	&& CoreSMTP\Queue\Queue::is_transient_error( 'Connection timed out' )
+	&& ! CoreSMTP\Queue\Queue::is_transient_error( '535 Authentication credentials invalid' ),
+	'Phase 22: Queue::is_transient_error distinguishes temporary failures from auth failures'
+);
+
+$qEmail                = new CoreSMTP\Queue\Email();
+$qEmail->status        = CoreSMTP\Queue\Email::STATUS_QUEUED;
+$qEmail->date_enqueued = gmdate( 'Y-m-d H:i:s' );
+$qEmail->data          = [
+	'wp_mail_args'    => [ 'to' => [ 'queued@example.com' ], 'subject' => 'Queued Subject', 'message' => 'Body', 'headers' => [] ],
+	'connection_id'   => 'primary',
+	'initiator_state' => [ 'name' => 'WooCommerce' ],
+];
+$qId    = $qEmail->save();
+$qItems = core_smtp()->get_queue()->get_queued_items( 10 );
+assert_true(
+	1 === count( $qItems ) && 'Queued Subject' === $qItems[0]['subject'] && [ 'queued@example.com' ] === $qItems[0]['recipients'],
+	'Phase 22: Queue::get_queued_items returns rich row metadata for Queue Monitor UI'
+);
+core_smtp()->get_queue()->delete_queued_item( $qId );
+assert_true( 0 === count( core_smtp()->get_queue()->get_queued_items( 10 ) ), 'Phase 22: Queue::delete_queued_item cancels queued item cleanly' );
+
+$opts->set( [ 'mail' => [ 'mailer' => 'resend' ], 'resend' => [ 'api_key' => 're_resend_key' ] ] );
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [ 'response' => [ 'code' => 200 ], 'body' => '{"id":"resend_custom_91"}' ];
+$GLOBALS['cs_mail_calls'] = [];
+$origGetEmailLog          = null;
+$resendRow                = new CoreSMTP\Logs\Email();
+$resendRow->id            = 91;
+$resendRow->subject       = 'Invoice #91';
+$resendRow->people        = [ 'from' => 'shop@example.com', 'to' => [ 'old@example.com' ], 'cc' => [], 'bcc' => [] ];
+$resendRow->content_plain = 'Plain body';
+$GLOBALS['wpdb']          = new class( $resendRow ) extends stdClass {
+	public string $prefix = 'wp_';
+	public int $insert_id = 0;
+	private $row;
+	public function __construct( $row ) { $this->row = $row; }
+	public function esc_like( string $t ): string { return addcslashes( $t, '_%\\' ); }
+	public function prepare( string $q, ...$a ): string { return $q; }
+	public function get_var( string $q ) { return 0; }
+	public function insert( string $table, array $data, $format = null ) { $this->insert_id++; return 1; }
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) { return 1; }
+	public function get_row( string $q = '', $output = 'OBJECT' ) {
+		return [
+			'id'            => $this->row->id,
+			'subject'       => $this->row->subject,
+			'people'        => json_encode( $this->row->people ),
+			'headers'       => json_encode( [] ),
+			'content_plain' => $this->row->content_plain,
+			'content_html'  => '',
+			'status'        => 1,
+			'date_sent'     => '2026-12-03 10:00:00',
+			'mailer'        => 'mail',
+		];
+	}
+	public function get_results( string $q, $output = 'OBJECT' ): array { return []; }
+};
+$customResendResp = $rest->resend_log( new WP_REST_Request( [ 'id' => '91' ], [ 'to' => 'corrected@example.com' ] ) );
+assert_true(
+	200 === $customResendResp->status && [ 'corrected@example.com' ] === ( $GLOBALS['cs_mail_calls'][0]['to'] ?? null ),
+	'Phase 23: RestController::resend_log overrides recipient email cleanly when specified'
+);
+
+CoreSMTP\Multisite\Multisite::set_selected_site_id( 7 );
+assert_true( 7 === CoreSMTP\Multisite\Multisite::get_selected_site_id(), 'Phase 24: Multisite persists selected subsite ID cleanly' );
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [ 'response' => [ 'code' => 201 ], 'body' => '{"id":"wh_1"}' ];
+$resConn                  = $cm->get_connection( $cm->create_additional_connection( 'Resend WH', [ 'mail' => [ 'mailer' => 'resend' ], 'resend' => [ 'api_key' => 're_wh_key' ] ] ) );
+$regWh                    = CoreSMTP\Logs\Webhooks\Webhooks::register_provider_webhook( 'resend', $resConn );
+assert_true(
+	true === ( $regWh['ok'] ?? false ) && false !== strpos( $GLOBALS['cs_http_calls'][0]['url'] ?? '', 'api.resend.com/webhooks' ),
+	'Phase 25: Webhooks::register_provider_webhook subscribes callback URL cleanly'
+);
+$GLOBALS['wpdb'] = $origWpdb4;
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

@@ -216,7 +216,15 @@ class Logs {
 		if ( ! Options::init()->get( 'logs', 'log_blocked_emails', true ) ) {
 			return;
 		}
-		$this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_BLOCKED );
+		$log_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_BLOCKED );
+		$reason = trim( (string) ( $mailcatcher->ErrorInfo ?? '' ) );
+		if ( $log_id > 0 && '' !== $reason ) {
+			$email = self::get_email( $log_id );
+			if ( $email ) {
+				$email->error_text = $reason;
+				$email->save();
+			}
+		}
 	}
 
 	/**
@@ -577,18 +585,29 @@ class Logs {
 	/**
 	 * Resend a logged email through the requested connection (without backup retry).
 	 *
-	 * @param int    $email_id      Email log ID.
-	 * @param string $connection_id Connection ID (`primary` or additional ID).
+	 * @param int           $email_id      Email log ID.
+	 * @param string        $connection_id Connection ID (`primary` or additional ID).
+	 * @param string[]|null $override_to   Optional recipient email list replacing stored `To`.
 	 *
 	 * @return bool
 	 */
-	public static function resend( int $email_id, string $connection_id = 'primary' ): bool {
+	public static function resend( int $email_id, string $connection_id = 'primary', ?array $override_to = null ): bool {
 		$email = self::get_email( $email_id );
 		if ( ! $email || ( '' === $email->content_html && '' === $email->content_plain ) ) {
 			return false;
 		}
 
-		$to = $email->people['to'] ?? [];
+		if ( null !== $override_to ) {
+			$clean_to = array_values(
+				array_filter(
+					array_map( static fn( $e ) => sanitize_email( (string) $e ), $override_to ),
+					'is_email'
+				)
+			);
+			$to       = $clean_to;
+		} else {
+			$to = $email->people['to'] ?? [];
+		}
 		if ( empty( $to ) ) {
 			return false;
 		}

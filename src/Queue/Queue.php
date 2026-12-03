@@ -25,6 +25,18 @@ class Queue {
 	const PROCESS_HOOK = 'core_smtp_queue_process';
 	const SEND_HOOK    = 'core_smtp_queue_send_email';
 	const CLEANUP_HOOK = 'core_smtp_queue_cleanup';
+	const MAX_RETRIES  = 3;
+
+	/**
+	 * Exponential backoff delays in seconds for transient delivery errors (`2m`, `10m`, `30m`).
+	 *
+	 * @var array<int, int>
+	 */
+	const RETRY_BACKOFF_SECONDS = [
+		1 => 120,
+		2 => 600,
+		3 => 1800,
+	];
 
 	/**
 	 * Guard flag ensuring `send_email()` only executes inside queue worker context.
@@ -154,11 +166,13 @@ class Queue {
 			return 0;
 		}
 
-		$table = self::get_table_name();
-		$rows  = $wpdb->get_results(
+		$table   = self::get_table_name();
+		$now_utc = gmdate( 'Y-m-d H:i:s' );
+		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE status = %d ORDER BY date_enqueued ASC LIMIT %d", // phpcs:ignore WordPress.DB
+				"SELECT id FROM {$table} WHERE status = %d AND (next_retry_at IS NULL OR next_retry_at <= %s) ORDER BY date_enqueued ASC LIMIT %d", // phpcs:ignore WordPress.DB
 				Email::STATUS_QUEUED,
+				$now_utc,
 				(int) $limit
 			),
 			ARRAY_A
@@ -254,6 +268,14 @@ class Queue {
 		};
 		add_action( 'phpmailer_init', $phpmailer_replay, PHP_INT_MAX - 1 );
 
+		$last_error  = '';
+		$fail_logger = static function ( $wp_error ) use ( &$last_error ): void {
+			if ( is_wp_error( $wp_error ) ) {
+				$last_error = $wp_error->get_error_message();
+			}
+		};
+		add_action( 'wp_mail_failed', $fail_logger, PHP_INT_MAX );
+
 		if ( $connection ) {
 			$connections_manager->set_mail_connection( $connection );
 		}
@@ -266,12 +288,29 @@ class Queue {
 			[] // Re-attached from safe staged copies in phpmailer_replay.
 		);
 
+		remove_action( 'wp_mail_failed', $fail_logger, PHP_INT_MAX );
 		remove_filter( 'core_smtp_mailcatcher_send_enqueue_email', $enqueue_blocker, PHP_INT_MAX );
 		remove_filter( 'core_smtp_wp_mail_initiator_set_initiator', $initiator_filter, PHP_INT_MAX );
 		remove_action( 'phpmailer_init', $phpmailer_replay, PHP_INT_MAX - 1 );
 		$this->is_processing_email = false;
 
+		if ( ! $sent && self::is_transient_error( $last_error ) && $email->attempts < self::MAX_RETRIES ) {
+			$email->attempts++;
+			$delay                = (int) ( self::RETRY_BACKOFF_SECONDS[ $email->attempts ] ?? 1800 );
+			$email->status        = Email::STATUS_QUEUED;
+			$email->last_error    = substr( $last_error, 0, 500 );
+			$email->next_retry_at = gmdate( 'Y-m-d H:i:s', time() + $delay );
+			$email->save();
+
+			if ( ! wp_next_scheduled( self::SEND_HOOK, [ $email_id ] ) ) {
+				wp_schedule_single_event( time() + $delay, self::SEND_HOOK, [ $email_id ] );
+			}
+			return false;
+		}
+
 		$email->status         = Email::STATUS_PROCESSED;
+		$email->next_retry_at  = null;
+		$email->last_error     = $sent ? null : ( '' !== $last_error ? substr( $last_error, 0, 500 ) : $email->last_error );
 		$email->date_processed = $email->date_processed ?: gmdate( 'Y-m-d H:i:s' );
 		$email->anonymize();
 		$email->save();
@@ -281,6 +320,94 @@ class Queue {
 		}
 
 		return (bool) $sent;
+	}
+
+	/**
+	 * Determine whether a delivery error looks transient (`4xx`, HTTP `5xx`, timeouts, rate limits)
+	 * and warrants exponential backoff retry instead of immediate abandonment.
+	 *
+	 * @param string $error Error string from PHPMailer or HTTP transport.
+	 *
+	 * @return bool
+	 */
+	public static function is_transient_error( string $error ): bool {
+		if ( '' === trim( $error ) ) {
+			return false;
+		}
+		return (bool) preg_match( '/\b(421|429|450|451|452|500|502|503|504)\b|timed?\s*out|rate\s*limit|too many|temporar|try again|connection reset|could not connect/i', $error );
+	}
+
+	/**
+	 * Return pending queued items formatted for the interactive Queue Monitor table.
+	 *
+	 * @param int $limit Max rows.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_queued_items( int $limit = 50 ): array {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return [];
+		}
+
+		$table = self::get_table_name();
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, data, status, attempts, last_error, next_retry_at, date_enqueued FROM {$table} WHERE status = %d ORDER BY date_enqueued ASC LIMIT %d", // phpcs:ignore WordPress.DB
+				Email::STATUS_QUEUED,
+				max( 1, min( 200, $limit ) )
+			),
+			ARRAY_A
+		) ?: [];
+
+		$out = [];
+		foreach ( $rows as $row ) {
+			$decoded = json_decode( (string) ( $row['data'] ?? '' ), true ) ?: [];
+			$wp_args = $decoded['wp_mail_args'] ?? [];
+			$raw_to  = $wp_args['to'] ?? [];
+			$to_list = is_array( $raw_to ) ? $raw_to : array_filter( array_map( 'trim', explode( ',', (string) $raw_to ) ) );
+			$out[]   = [
+				'id'            => (int) ( $row['id'] ?? 0 ),
+				'subject'       => (string) ( $wp_args['subject'] ?? __( '(no subject)', 'core-smtp' ) ),
+				'recipients'    => array_values( array_map( 'strval', $to_list ) ),
+				'initiator'     => (string) ( $decoded['initiator_state']['name'] ?? 'WordPress' ),
+				'connection_id' => (string) ( $decoded['connection_id'] ?? 'primary' ),
+				'attempts'      => (int) ( $row['attempts'] ?? 0 ),
+				'last_error'    => (string) ( $row['last_error'] ?? '' ),
+				'next_retry_at' => $row['next_retry_at'] ? (string) $row['next_retry_at'] : null,
+				'date_enqueued' => (string) ( $row['date_enqueued'] ?? '' ),
+			];
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Cancel and delete a specific queued email row (along with staged attachments and cron hook).
+	 *
+	 * @param int $email_id Queued email row ID.
+	 *
+	 * @return bool
+	 */
+	public function delete_queued_item( int $email_id ): bool {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || $email_id <= 0 ) {
+			return false;
+		}
+
+		$table = self::get_table_name();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $email_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		if ( ! $row ) {
+			return false;
+		}
+
+		$email = Email::from_row( $row );
+		if ( ! empty( $email->data['stored_attachments'] ) ) {
+			( new Attachments() )->delete_email_attachments( $email->data['stored_attachments'] );
+		}
+		wp_clear_scheduled_hook( self::SEND_HOOK, [ $email_id ] );
+
+		return (bool) $wpdb->delete( $table, [ 'id' => $email_id ], [ '%d' ] ); // phpcs:ignore WordPress.DB
 	}
 
 	/**

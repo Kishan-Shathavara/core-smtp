@@ -80,4 +80,41 @@ class Multisite {
 		$saved = (int) get_user_meta( get_current_user_id(), self::USER_META_SITE, true );
 		return $saved > 0 ? $saved : get_main_site_id();
 	}
+
+	/**
+	 * Save selected subsite ID for Network Admin inspection.
+	 *
+	 * @param int $site_id Target blog ID.
+	 */
+	public static function set_selected_site_id( int $site_id ): void {
+		if ( get_current_user_id() > 0 && $site_id > 0 ) {
+			update_user_meta( get_current_user_id(), self::USER_META_SITE, $site_id );
+		}
+	}
+
+	/**
+	 * Return list of subsites formatted for the Network Admin site selector.
+	 *
+	 * @return array<int, array{id: int, name: string, domain: string, path: string}>
+	 */
+	public static function get_sites_list(): array {
+		if ( ! is_multisite() || ! function_exists( 'get_sites' ) ) {
+			return [];
+		}
+		$out = [];
+		foreach ( get_sites( [ 'number' => 100 ] ) as $site ) {
+			$blog_id = (int) ( $site->blog_id ?? 0 );
+			if ( $blog_id <= 0 ) {
+				continue;
+			}
+			$details = function_exists( 'get_blog_details' ) ? get_blog_details( $blog_id ) : null;
+			$out[]   = [
+				'id'     => $blog_id,
+				'name'   => $details ? (string) $details->blogname : (string) ( $site->domain ?? "Site #{$blog_id}" ),
+				'domain' => (string) ( $site->domain ?? '' ),
+				'path'   => (string) ( $site->path ?? '/' ),
+			];
+		}
+		return $out;
+	}
 }

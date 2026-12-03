@@ -21,7 +21,7 @@ class QueueMigration {
 	/**
 	 * Schema version.
 	 */
-	const DB_VERSION = 1;
+	const DB_VERSION = 2;
 
 	/**
 	 * Option tracking schema version.
@@ -44,10 +44,14 @@ class QueueMigration {
 			id INT UNSIGNED NOT NULL AUTO_INCREMENT,
 			data LONGTEXT NULL,
 			status TINYINT UNSIGNED NOT NULL DEFAULT 0,
+			attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+			last_error TEXT NULL,
+			next_retry_at DATETIME NULL DEFAULT NULL,
 			date_enqueued TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			date_processed TIMESTAMP NULL DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY status (status),
+			KEY next_retry_at (next_retry_at),
 			KEY date_processed (date_processed)
 		) ENGINE=InnoDB {$charset};";
 

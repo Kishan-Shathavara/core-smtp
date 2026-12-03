@@ -42,6 +42,9 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 	const [detail, setDetail] = useState(null);
 	const [detailLoading, setDetailLoading] = useState(false);
 	const [confirmAction, setConfirmAction] = useState(null);
+	const [resendCustomOpen, setResendCustomOpen] = useState(false);
+	const [resendCustomTo, setResendCustomTo] = useState('');
+	const [resendSending, setResendSending] = useState(false);
 	const inFlightRef = useRef(false);
 
 	const loadLogs = useCallback(
@@ -134,7 +137,11 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 		setDetailLoading(true);
 		apiRequest(`/admin/logs/${inspectLogId}`)
 			.then((res) => {
-				if (!cancelled) setDetail(res);
+				if (!cancelled) {
+					setDetail(res);
+					setResendCustomOpen(false);
+					setResendCustomTo((res.people?.to || []).join(', '));
+				}
 			})
 			.catch((e) => notify(e.message, 'error'))
 			.finally(() => {
@@ -171,14 +178,21 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 		}
 	};
 
-	const resendSingle = async (id) => {
+	const resendSingle = async (id, overrideTo = null) => {
+		setResendSending(true);
 		try {
-			const res = await apiRequest(`/admin/logs/${id}/resend`, { method: 'POST', body: {} });
-			notify(res.ok ? 'Email resent successfully.' : 'Failed to resend email.', res.ok ? 'success' : 'error');
+			const payload = overrideTo ? { to: overrideTo } : {};
+			const res = await apiRequest(`/admin/logs/${id}/resend`, { method: 'POST', body: payload });
+			notify(res.ok ? 'Email resent successfully.' : (res.message || 'Failed to resend email.'), res.ok ? 'success' : 'error');
+			if (res.ok && overrideTo) {
+				setResendCustomOpen(false);
+			}
 			await loadLogs({ silent: true });
 			notifyLogsUpdated();
 		} catch (e) {
 			notify(e.message, 'error');
+		} finally {
+			setResendSending(false);
 		}
 	};
 
@@ -466,7 +480,7 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 
 			{Number(inspectLogId) > 0 && (
 				<div
-					className="core-smtp-drawer-backdrop fixed inset-x-0 bottom-0 top-8 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs"
+					className="core-smtp-drawer-backdrop fixed inset-x-0 bottom-0 top-8 z-[100100] flex justify-end bg-slate-900/40 backdrop-blur-xs"
 					onClick={() => setInspectLogId(null)}
 				>
 					<aside
@@ -508,8 +522,18 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 										)}
 									</div>
 									<div className="flex flex-wrap items-center gap-1.5">
-										<Button size="sm" variant="primary" onClick={() => resendSingle(detail.id)}>
+										<Button size="sm" variant="primary" loading={resendSending && !resendCustomOpen} onClick={() => resendSingle(detail.id)}>
 											<RotateCw className="w-3.5 h-3.5" /> Resend
+										</Button>
+										<Button
+											size="sm"
+											variant="secondary"
+											onClick={() => {
+												setResendCustomOpen((v) => !v);
+												setResendCustomTo((detail.people?.to || []).join(', '));
+											}}
+										>
+											Resend to...
 										</Button>
 										{detail.status === 2 && (
 											<Button size="sm" variant="secondary" onClick={() => recheckSingle(detail.id)}>
@@ -537,6 +561,31 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 										</Button>
 									</div>
 								</div>
+
+								{resendCustomOpen && (
+									<form
+										onSubmit={(e) => {
+											e.preventDefault();
+											resendSingle(detail.id, resendCustomTo);
+										}}
+										className="p-3.5 rounded-xl bg-violet-50 border border-violet-200 flex flex-wrap items-center gap-2"
+									>
+										<label htmlFor="core-smtp-resend-to" className="text-xs font-semibold text-violet-900">
+											Recipient(s):
+										</label>
+										<input
+											id="core-smtp-resend-to"
+											type="text"
+											required
+											value={resendCustomTo}
+											onChange={(e) => setResendCustomTo(e.target.value)}
+											placeholder="customer@example.com"
+											className="flex-1 min-w-[200px] rounded-lg border border-violet-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+										/>
+										<Button type="submit" size="sm" loading={resendSending}>Send Copy</Button>
+										<Button type="button" size="sm" variant="secondary" onClick={() => setResendCustomOpen(false)}>Cancel</Button>
+									</form>
+								)}
 
 								{detail.error_text && (
 									<div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">

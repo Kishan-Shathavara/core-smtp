@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Resolves all 19 Core SMTP providers (Options, Mailer, Auth).
+ * Resolves all 22 Core SMTP providers (Options, Mailer, Auth).
  */
 class Loader {
 
@@ -42,6 +42,9 @@ class Loader {
 		'resend'       => 'Resend',
 		'elasticemail' => 'ElasticEmail',
 		'smtp2go'      => 'SMTP2GO',
+		'zeptomail'    => 'ZeptoMail',
+		'mailtrap'     => 'Mailtrap',
+		'scaleway'     => 'Scaleway',
 	];
 
 	/**

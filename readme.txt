@@ -8,7 +8,7 @@ Stable tag: 5.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Independent WordPress SMTP and transactional email suite with 19 mailers, smart routing, backup connections, email logs, tracking, alerts, and reports.
+Transactional and SMTP email plugin with 22 mailers, smart routing, backup connections, bounce suppressions, interactive queue retries, logs, tracking, alerts, and reports.
 
 == Description ==
 
@@ -16,10 +16,13 @@ Independent WordPress SMTP and transactional email suite with 19 mailers, smart 
 
 = Key Features =
 
-* **19 Built-In Mailer Transports**: Default PHP mail(), Other SMTP (with Auto TLS & Gmail App Passwords), direct Google/Gmail OAuth2, Microsoft 365/Outlook OAuth2, Zoho Mail OAuth2 (7 data centers), Amazon SES (pure-PHP AWS SigV4 + inline Verified Identities manager), SendLayer, SMTP.com, Brevo, Mailgun, SendGrid, Postmark, SparkPost, MailerSend, Mailjet, Mandrill, Resend, Elastic Email, and SMTP2GO.
+* **22 Built-In Mailer Transports**: Default PHP mail(), Other SMTP (with Auto TLS & Gmail App Passwords), direct Google/Gmail OAuth2, Microsoft 365/Outlook OAuth2, Zoho Mail OAuth2 (7 data centers), Amazon SES (pure-PHP AWS SigV4 + inline Verified Identities manager), SendLayer, SMTP.com, Brevo, Mailgun, SendGrid, Postmark, SparkPost, MailerSend, Mailjet, Mandrill, Resend, Elastic Email, SMTP2GO, ZeptoMail, Mailtrap API, and Scaleway TEM.
 * **Smart Routing & Backup Connections**: Route emails conditionally using OR-of-AND rule groups across 8 message attributes and 6 operators, and configure a secondary Backup Connection for automatic failover.
-* **Email Log, Tracking & Print View**: Live 5-second Auto-Sync, 5 lifecycle filters (Delivered, Sent, Awaiting Confirmation, Failed, Blocked), sandboxed HTML preview, HMAC-SHA256 open/click tracking, MD5-deduplicated attachment archival, bulk resend, EML export, and standalone full-height Print View.
-* **Token-Verified Webhooks & 12 Delivery Poll Verifiers**: Real-time bounce/delivery reconciliation across 11 webhook providers (authenticated via HMAC signatures and site-unique webhook tokens) plus 12 automated API poll verifiers.
+* **Bounce Suppression List**: Automatically add hard-bounced addresses from webhooks/verifiers to `{prefix}core_smtp_suppressions`, manage/unblock entries in Tools → Suppressions, and block non-test sends to suppressed inboxes before hurting domain reputation.
+* **Interactive Queue Monitor & Exponential Retry Backoff**: Inspect queued items, send or cancel individual rows, and automatically reschedule transient 4xx/5xx/timeout errors with exponential backoff (`2m` / `10m` / `30m`).
+* **Email Log, Custom Resend, Tracking & Print View**: Live 5-second Auto-Sync, 5 lifecycle filters, sandboxed HTML preview, Resend to custom recipient override, HMAC-SHA256 open/click tracking, MD5-deduplicated attachments, bulk resend, EML export, and standalone full-height Print View.
+* **Token-Verified Webhooks & 1-Click Auto-Registration**: Real-time bounce/delivery reconciliation across 11 webhook providers (authenticated via Mailgun HMAC or site-unique tokens) plus 1-click API webhook registration for Mailgun, Brevo, Resend, and Postmark.
+* **Multisite Switcher, Dark Mode, ESM Lazy Chunks & WordPress i18n**: Code-split React 19 views, Light/Dark mode toggle, Network Admin Subsite Inspector dropdown, and full `languages/core-smtp.pot` translation support.
 * **7 Failure & Hard-Bounce Alert Channels**: Direct Email, Slack, Discord, Microsoft Teams, Twilio SMS, WhatsApp Cloud API, and SSRF-protected Custom JSON Webhooks with 5-minute flood cooldown and live Test Alerts.
 * **Queue, Rate Limiting & 26 Core Email Controls**: Async background queue, sliding-window rate caps (minute/hour/day/week/month), Staging "Do Not Send" mode, and 26 granular switches for WordPress system notifications.
 * **Built-In Tools, Reports & User Guide**: Branded HTML/plain test emailer, pure-PHP MX/SPF/DKIM/DMARC DNS checker, CSV/XLSX/EML exports, 6 SMTP settings importers + WP Mail Logging importer, Debug Events, Queue Monitor, Reports, WP-CLI (`wp core-smtp`), WordPress Abilities API, and searchable Documentation tab with optimized AVIF screenshots.

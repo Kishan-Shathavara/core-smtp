@@ -11,6 +11,7 @@ use CoreSMTP\Connections\ConnectionInterface;
 use CoreSMTP\Helpers\Helpers;
 use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Logs;
+use CoreSMTP\Logs\Suppression\Suppression;
 use CoreSMTP\Options;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -97,6 +98,16 @@ class DeliveryVerification {
 			$email->status     = Email::STATUS_UNSENT;
 			$email->error_text = $result['error'] ?: __( 'Delivery failed / hard bounced.', 'core-smtp' );
 			$email->save();
+
+			if ( Options::init()->get( 'general', 'auto_suppression', true ) ) {
+				Suppression::add_from_bounce(
+					$email->people['to'] ?? [],
+					$email->error_text,
+					'verifier',
+					$email->mailer,
+					$email->id
+				);
+			}
 
 			do_action( 'core_smtp_email_delivery_failed', $email );
 			do_action(

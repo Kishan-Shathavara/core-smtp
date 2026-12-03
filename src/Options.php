@@ -47,6 +47,9 @@ class Options {
 		'resend',
 		'elasticemail',
 		'smtp2go',
+		'zeptomail',
+		'mailtrap',
+		'scaleway',
 	];
 
 	/**
@@ -73,6 +76,9 @@ class Options {
 		'resend'       => [ 'api_key' ],
 		'elasticemail' => [ 'api_key' ],
 		'smtp2go'      => [ 'api_key' ],
+		'zeptomail'    => [ 'api_key' ],
+		'mailtrap'     => [ 'api_key' ],
+		'scaleway'     => [ 'secret_key' ],
 	];
 
 	/**
@@ -155,10 +161,24 @@ class Options {
 		'resend'       => [ 'api_key' => 'CORE_SMTP_RESEND_API_KEY' ],
 		'elasticemail' => [ 'api_key' => 'CORE_SMTP_ELASTICEMAIL_API_KEY' ],
 		'smtp2go'      => [ 'api_key' => 'CORE_SMTP_SMTP2GO_API_KEY' ],
+		'zeptomail'    => [
+			'api_key' => 'CORE_SMTP_ZEPTOMAIL_API_KEY',
+			'region'  => 'CORE_SMTP_ZEPTOMAIL_REGION',
+		],
+		'mailtrap'     => [
+			'api_key'          => 'CORE_SMTP_MAILTRAP_API_KEY',
+			'sandbox_inbox_id' => 'CORE_SMTP_MAILTRAP_SANDBOX_INBOX_ID',
+		],
+		'scaleway'     => [
+			'secret_key' => 'CORE_SMTP_SCALEWAY_SECRET_KEY',
+			'project_id' => 'CORE_SMTP_SCALEWAY_PROJECT_ID',
+			'region'     => 'CORE_SMTP_SCALEWAY_REGION',
+		],
 		'general'      => [
 			'do_not_send'                    => 'CORE_SMTP_DO_NOT_SEND',
 			'summary_report_email_disabled'  => 'CORE_SMTP_SUMMARY_REPORT_EMAIL_DISABLED',
 			'optimize_email_sending_enabled' => 'CORE_SMTP_OPTIMIZED_EMAIL_SENDING_ENABLED',
+			'auto_suppression'               => 'CORE_SMTP_AUTO_SUPPRESSION',
 		],
 		'debug_events' => [
 			'retention_period' => 'CORE_SMTP_DEBUG_EVENTS_RETENTION_PERIOD',
@@ -236,6 +256,8 @@ class Options {
 				'dashboard_widget_hidden'        => false,
 				'summary_report_email_disabled'  => false,
 				'optimize_email_sending_enabled' => false,
+				'auto_suppression'               => true,
+				'theme'                          => 'light',
 				'uninstall'                      => false,
 				'network_wide'                   => false,
 			],

@@ -156,7 +156,11 @@ class Area {
 		$js_ver   = file_exists( $js_path ) ? (string) filemtime( $js_path ) : CORE_SMTP_VERSION;
 
 		wp_enqueue_style( 'core-smtp-admin', CORE_SMTP_PLUGIN_URL . 'assets/build/admin.css', [], $css_ver );
-		wp_enqueue_script( 'core-smtp-admin', CORE_SMTP_PLUGIN_URL . 'assets/build/admin.js', [], $js_ver, true );
+		wp_enqueue_script( 'core-smtp-admin', CORE_SMTP_PLUGIN_URL . 'assets/build/admin.js', [ 'wp-i18n' ], $js_ver, true );
+		if ( function_exists( 'wp_set_script_translations' ) ) {
+			wp_set_script_translations( 'core-smtp-admin', 'core-smtp', CORE_SMTP_PLUGIN_DIR . 'languages' );
+		}
+		add_filter( 'script_loader_tag', [ $this, 'as_module_script' ], 10, 3 );
 		wp_localize_script(
 			'core-smtp-admin',
 			'coreSmtpApp',
@@ -168,8 +172,25 @@ class Area {
 				'initialTab'      => $initial_tab,
 				'initialLogId'    => $email_id,
 				'wizardCompleted' => $wizard_completed,
+				'isNetworkAdmin'  => is_network_admin(),
 			]
 		);
+	}
+
+	/**
+	 * Load the code-split React bundle as an ES module cleanly in WordPress 6.0+.
+	 *
+	 * @param string $tag    Script HTML tag.
+	 * @param string $handle Script handle.
+	 * @param string $src    Script URL.
+	 *
+	 * @return string
+	 */
+	public function as_module_script( string $tag, string $handle, string $src ): string {
+		if ( 'core-smtp-admin' !== $handle ) {
+			return $tag;
+		}
+		return '<script type="module" src="' . esc_url( $src ) . '" id="core-smtp-admin-js"></script>' . "\n";
 	}
 
 	public function plugin_action_links( array $links ): array {

@@ -283,6 +283,9 @@ class Core {
 		if ( class_exists( '\\CoreSMTP\\Logs\\Tracking\\Migration' ) ) {
 			\CoreSMTP\Logs\Tracking\Migration::run();
 		}
+		if ( class_exists( '\\CoreSMTP\\Logs\\Suppression\\SuppressionMigration' ) ) {
+			\CoreSMTP\Logs\Suppression\SuppressionMigration::run();
+		}
 	}
 
 	/**
@@ -306,6 +309,9 @@ class Core {
 			$tables[] = \CoreSMTP\Logs\Tracking\Tracking::get_events_table_name();
 			$tables[] = \CoreSMTP\Logs\Tracking\Tracking::get_links_table_name();
 		}
+		if ( class_exists( '\\CoreSMTP\\Logs\\Suppression\\Suppression' ) ) {
+			$tables[] = \CoreSMTP\Logs\Suppression\Suppression::get_table_name();
+		}
 		return $tables;
 	}
 
@@ -325,6 +331,9 @@ class Core {
 		}
 		if ( class_exists( '\\CoreSMTP\\Logs\\Tracking\\Migration' ) ) {
 			delete_option( \CoreSMTP\Logs\Tracking\Migration::VERSION_OPTION );
+		}
+		if ( class_exists( '\\CoreSMTP\\Logs\\Suppression\\SuppressionMigration' ) ) {
+			delete_option( \CoreSMTP\Logs\Suppression\SuppressionMigration::VERSION_OPTION );
 		}
 
 		$this->run_migrations();

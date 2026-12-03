@@ -24,6 +24,8 @@ export default function BarChart({ series = [] }) {
 	const plotH = height - padBottom - 12;
 	const slot = width / series.length;
 	const barW = Math.max(6, Math.min(22, slot - 4));
+	const labelStep = Math.max(1, Math.floor(series.length / 7));
+	const minTailGap = Math.max(2, Math.ceil(labelStep * 0.55));
 	const hovered = hoverIdx !== null ? series[hoverIdx] : null;
 
 	return (
@@ -59,6 +61,7 @@ export default function BarChart({ series = [] }) {
 							y2={y}
 							stroke="#e4e4e7"
 							strokeDasharray="3 3"
+							className="core-smtp-chart-grid"
 						/>
 					);
 				})}
@@ -73,6 +76,10 @@ export default function BarChart({ series = [] }) {
 					const yBad = ySnt - badH;
 					const isHover = hoverIdx === idx;
 
+					const showLabel =
+						idx === series.length - 1 ||
+						(idx % labelStep === 0 && (series.length - 1 - idx) >= minTailGap);
+
 					return (
 						<g
 							key={row.date}
@@ -80,17 +87,25 @@ export default function BarChart({ series = [] }) {
 							onMouseLeave={() => setHoverIdx(null)}
 							className="cursor-pointer"
 						>
-							<rect x={idx * slot} y={0} width={slot} height={height} fill={isHover ? 'rgba(124,58,237,0.06)' : 'transparent'} />
+							<rect
+								x={idx * slot}
+								y={0}
+								width={slot}
+								height={height}
+								fill={isHover ? 'rgba(124,58,237,0.06)' : 'transparent'}
+								className={isHover ? 'core-smtp-chart-hover-active' : undefined}
+							/>
 							{delH > 0 && <rect x={x} y={yDel} width={barW} height={delH} rx="3" fill="#059669" />}
 							{sntH > 0 && <rect x={x} y={ySnt} width={barW} height={sntH} rx="3" fill="#7c3aed" />}
 							{badH > 0 && <rect x={x} y={yBad} width={barW} height={badH} rx="3" fill="#e11d48" />}
-							{(idx % Math.max(1, Math.floor(series.length / 7)) === 0 || idx === series.length - 1) && (
+							{showLabel && (
 								<text
 									x={x + barW / 2}
 									y={height - 6}
 									textAnchor="middle"
 									fontSize="10"
 									fill="#71717a"
+									className="core-smtp-chart-axis"
 								>
 									{row.date.slice(5)}
 								</text>

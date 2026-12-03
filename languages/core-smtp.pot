@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Core SMTP 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/core-smtp/core-smtp/issues\n"
-"POT-Creation-Date: 2026-12-03 06:17+0000\n"
+"POT-Creation-Date: 2026-12-03 06:53+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19,11 +19,11 @@ msgid "Core SMTP requires WordPress %s or higher."
 msgstr ""
 
 #: src/Abilities/AbilityRegistrar.php:36
-#: src/Admin/Area.php:46
-#: src/Admin/Area.php:47
+#: src/Admin/Area.php:66
+#: src/Admin/Area.php:67
 #: src/Admin/SiteHealth.php:74
-#: src/Multisite/Multisite.php:41
 #: src/Multisite/Multisite.php:42
+#: src/Multisite/Multisite.php:43
 msgid "Core SMTP"
 msgstr ""
 
@@ -57,7 +57,7 @@ msgstr ""
 
 #: src/Abilities/AbilityRegistrar.php:115
 #: src/Admin/LogsPage.php:56
-#: src/Admin/RestController.php:703
+#: src/Admin/RestController.php:735
 msgid "Email log not found."
 msgstr ""
 
@@ -69,48 +69,48 @@ msgstr ""
 msgid "Retrieve aggregate Core SMTP delivery and engagement stats."
 msgstr ""
 
-#: src/Admin/Area.php:55
-#: src/Multisite/Multisite.php:49
+#: src/Admin/Area.php:75
+#: src/Multisite/Multisite.php:50
 msgid "Dashboard"
 msgstr ""
 
-#: src/Admin/Area.php:56
-#: src/Admin/Area.php:158
-#: src/Multisite/Multisite.php:50
+#: src/Admin/Area.php:76
+#: src/Admin/Area.php:199
+#: src/Multisite/Multisite.php:51
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Area.php:57
-#: src/Multisite/Multisite.php:51
+#: src/Admin/Area.php:77
+#: src/Multisite/Multisite.php:52
 msgid "Email Log"
 msgstr ""
 
-#: src/Admin/Area.php:58
-#: src/Multisite/Multisite.php:52
+#: src/Admin/Area.php:78
+#: src/Multisite/Multisite.php:53
 msgid "Email Reports"
 msgstr ""
 
-#: src/Admin/Area.php:59
-#: src/Multisite/Multisite.php:53
+#: src/Admin/Area.php:79
+#: src/Multisite/Multisite.php:54
 msgid "Tools"
 msgstr ""
 
-#: src/Admin/Area.php:60
-#: src/Multisite/Multisite.php:54
+#: src/Admin/Area.php:80
+#: src/Multisite/Multisite.php:55
 msgid "Documentation"
 msgstr ""
 
-#: src/Admin/Area.php:63
+#: src/Admin/Area.php:83
 #: src/Admin/TestEmail.php:91
-#: src/Multisite/Multisite.php:55
+#: src/Multisite/Multisite.php:56
 msgid "Setup Wizard"
 msgstr ""
 
-#: src/Admin/Area.php:188
+#: src/Admin/Area.php:229
 msgid "OAuth authorization succeeded."
 msgstr ""
 
-#: src/Admin/Area.php:188
+#: src/Admin/Area.php:229
 msgid "OAuth failed."
 msgstr ""
 
@@ -316,42 +316,54 @@ msgstr ""
 msgid "(none)"
 msgstr ""
 
-#: src/Admin/RestController.php:336
+#: src/Admin/RestController.php:364
 msgid "Local or non-public hostnames cannot be verified via public DNS."
 msgstr ""
 
-#: src/Admin/RestController.php:593
+#: src/Admin/RestController.php:625
 msgid "Secondary Connection"
 msgstr ""
 
-#: src/Admin/RestController.php:867
+#: src/Admin/RestController.php:782
+msgid "Please enter at least one valid recipient email address."
+msgstr ""
+
+#: src/Admin/RestController.php:914
 msgid "Export failed."
 msgstr ""
 
-#: src/Admin/RestController.php:1007
+#: src/Admin/RestController.php:1051
+msgid "Manually suppressed by administrator."
+msgstr ""
+
+#: src/Admin/RestController.php:1053
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: src/Admin/RestController.php:1140
 #: src/Alerts/Alerts.php:482
 msgid "Core SMTP Test Alert"
 msgstr ""
 
-#: src/Admin/RestController.php:1009
+#: src/Admin/RestController.php:1142
 msgid "Simulated test alert triggered from Core SMTP."
 msgstr ""
 
-#: src/Admin/RestController.php:1019
+#: src/Admin/RestController.php:1152
 msgid "No alert channels are enabled. Toggle on at least one channel and configure it before testing."
 msgstr ""
 
-#: src/Admin/RestController.php:1051
+#: src/Admin/RestController.php:1184
 msgid "Test alert delivered to %d enabled channel."
 msgid_plural "Test alerts delivered to all %d enabled channels."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/RestController.php:1057
+#: src/Admin/RestController.php:1190
 msgid "%1$d channel(s) succeeded, %2$d failed. Review details below."
 msgstr ""
 
-#: src/Admin/RestController.php:1064
+#: src/Admin/RestController.php:1197
 msgid "Test alert failed on %d enabled channel. Review details below."
 msgid_plural "Test alerts failed on all %d enabled channels. Review details below."
 msgstr[0] ""
@@ -724,11 +736,11 @@ msgstr ""
 msgid "Private or reserved IP addresses are blocked."
 msgstr ""
 
-#: src/Logs/DeliveryVerification/DeliveryVerification.php:98
+#: src/Logs/DeliveryVerification/DeliveryVerification.php:99
 msgid "Delivery failed / hard bounced."
 msgstr ""
 
-#: src/Logs/DeliveryVerification/DeliveryVerification.php:120
+#: src/Logs/DeliveryVerification/DeliveryVerification.php:131
 msgid "Delivery verification timed out."
 msgstr ""
 
@@ -832,27 +844,63 @@ msgstr ""
 msgid "Could not import settings from selected plugin."
 msgstr ""
 
-#: src/Logs/Logs.php:262
+#: src/Logs/Logs.php:270
 msgid "Email blocked or failed inside pre_wp_mail filter."
 msgstr ""
 
-#: src/MailCatcher.php:180
+#: src/Logs/Webhooks/Webhooks.php:355
+msgid "Hard bounce via webhook"
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:406
+msgid "Automatic webhook registration is not supported for this provider. Copy the callback URL manually."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:418
+msgid "Save your Brevo API Key first."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:431
+msgid "Save your Resend API Key first."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:442
+msgid "Save your Postmark Server API Token first."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:458
+msgid "Save your Mailgun Private API Key and Domain first."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:485
+msgid "Webhook registered successfully with provider."
+msgstr ""
+
+#: src/Logs/Webhooks/Webhooks.php:489
+msgid "Provider returned HTTP %d."
+msgstr ""
+
+#: src/MailCatcher.php:161
+msgid "Recipient suppressed due to previous bounce or blocklist: %s"
+msgstr ""
+
+#: src/MailCatcher.php:207
 msgid "Unknown email sending error."
 msgstr ""
 
-#: src/MailCatcher.php:187
+#: src/MailCatcher.php:214
 msgid "Mailer \"%1$s\" failed to send email: %2$s"
 msgstr ""
 
-#: src/MailCatcher.php:274
+#: src/MailCatcher.php:301
 msgid "Failed to send to recipient(s): %s"
 msgstr ""
 
-#: src/MailCatcher.php:306
+#: src/MailCatcher.php:333
 msgid "Selected mailer implementation could not be loaded."
 msgstr ""
 
-#: src/Multisite/Multisite.php:69
+#: src/Multisite/Multisite.php:70
 msgid "Core SMTP settings are managed network-wide by the Network Administrator."
 msgstr ""
 
@@ -882,6 +930,7 @@ msgstr ""
 
 #: src/Providers/AmazonSES/Options.php:28
 #: src/Providers/Mailgun/Options.php:38
+#: src/Providers/Scaleway/Options.php:29
 #: src/Providers/SparkPost/Options.php:27
 msgid "Region"
 msgstr ""
@@ -988,6 +1037,7 @@ msgid "Send transactional emails via MailerSend v1 API."
 msgstr ""
 
 #: src/Providers/MailerSend/Options.php:26
+#: src/Providers/Mailtrap/Options.php:26
 msgid "API Token"
 msgstr ""
 
@@ -1032,7 +1082,24 @@ msgid "Send emails via the Mailjet v3.1 Send API."
 msgstr ""
 
 #: src/Providers/Mailjet/Options.php:27
+#: src/Providers/Scaleway/Options.php:26
 msgid "Secret Key"
+msgstr ""
+
+#: src/Providers/Mailtrap/Mailer.php:128
+msgid "Mailtrap HTTP %d error."
+msgstr ""
+
+#: src/Providers/Mailtrap/Options.php:20
+msgid "Mailtrap"
+msgstr ""
+
+#: src/Providers/Mailtrap/Options.php:21
+msgid "Email delivery & optional sandbox testing via Mailtrap REST API."
+msgstr ""
+
+#: src/Providers/Mailtrap/Options.php:27
+msgid "Sandbox Inbox ID (optional)"
 msgstr ""
 
 #: src/Providers/Mandrill/Mailer.php:118
@@ -1287,6 +1354,22 @@ msgstr ""
 msgid "Sender Name / Channel"
 msgstr ""
 
+#: src/Providers/Scaleway/Mailer.php:130
+msgid "Scaleway HTTP %d error."
+msgstr ""
+
+#: src/Providers/Scaleway/Options.php:20
+msgid "Scaleway TEM"
+msgstr ""
+
+#: src/Providers/Scaleway/Options.php:21
+msgid "European GDPR-compliant transactional email delivery via Scaleway."
+msgstr ""
+
+#: src/Providers/Scaleway/Options.php:27
+msgid "Project ID"
+msgstr ""
+
 #: src/Providers/Sendgrid/Mailer.php:123
 msgid "SendGrid HTTP %d error."
 msgstr ""
@@ -1323,6 +1406,26 @@ msgstr ""
 msgid "Enterprise email delivery via SparkPost US or EU Transmissions API."
 msgstr ""
 
+#: src/Providers/ZeptoMail/Mailer.php:133
+msgid "ZeptoMail HTTP %d error."
+msgstr ""
+
+#: src/Providers/ZeptoMail/Options.php:20
+msgid "ZeptoMail (Zoho)"
+msgstr ""
+
+#: src/Providers/ZeptoMail/Options.php:21
+msgid "High-deliverability transactional email API from Zoho ZeptoMail."
+msgstr ""
+
+#: src/Providers/ZeptoMail/Options.php:26
+msgid "Send Mail Token"
+msgstr ""
+
+#: src/Providers/ZeptoMail/Options.php:28
+msgid "Data Center Region"
+msgstr ""
+
 #: src/Providers/Zoho/Auth.php:92
 msgid "Zoho OAuth failed."
 msgstr ""
@@ -1355,8 +1458,12 @@ msgstr ""
 msgid "Region / Domain"
 msgstr ""
 
-#: src/Queue/Queue.php:86
+#: src/Queue/Queue.php:98
 msgid "Every Minute (Core SMTP)"
+msgstr ""
+
+#: src/Queue/Queue.php:371
+msgid "(no subject)"
 msgstr ""
 
 #: src/Reports/Reports.php:290
@@ -1481,5 +1588,31 @@ msgstr ""
 
 #: templates/emails/test-email.php:238
 msgid "Sent automatically by Core SMTP v%1$s from %2$s."
+msgstr ""
+
+#: assets/src/components/Shell.jsx:104
+msgid "Inspect Subsite"
+msgstr ""
+
+#: assets/src/components/Shell.jsx:121
+msgid "Workspace"
+msgstr ""
+
+#: assets/src/components/Shell.jsx:193
+msgid "Active Transport"
+msgstr ""
+
+#: assets/src/components/Shell.jsx:212
+msgid "Send Test Email"
+msgstr ""
+
+#: assets/src/components/Shell.jsx:330
+#: assets/src/components/Shell.jsx:331
+msgid "Switch to Light Mode"
+msgstr ""
+
+#: assets/src/components/Shell.jsx:330
+#: assets/src/components/Shell.jsx:331
+msgid "Switch to Dark Mode"
 msgstr ""
 

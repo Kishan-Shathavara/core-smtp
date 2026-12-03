@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build:css": "tailwindcss -i assets/src/styles.css -o assets/build/admin.css --minify",
-    "build:js": "esbuild assets/src/index.jsx --bundle --minify --jsx=automatic --platform=browser --target=es2020 --outfile=assets/build/admin.js",
+    "build:js": "node -e \"const fs=require('fs');fs.rmSync('assets/build/chunks',{recursive:true,force:true})\" && esbuild assets/src/index.jsx --bundle --minify --jsx=automatic --platform=browser --target=es2020 --splitting --format=esm --entry-names=admin --chunk-names=chunks/[name]-[hash] --outdir=assets/build",
     "build": "npm run build:css && npm run build:js",
     "test": "node tests/frontend-tests.mjs"
   },
