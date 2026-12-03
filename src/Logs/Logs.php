@@ -41,6 +41,11 @@ class Logs {
 	private bool $handled_by_mailcatcher = false;
 
 	/**
+	 * Fallback log ID already written for the current external `wp_mail()` call (prevents duplicates).
+	 */
+	private int $fallback_logged_id = 0;
+
+	/**
 	 * Latest `wp_mail()` arguments captured as context for fallback external logging.
 	 *
 	 * @var array<string, mixed>
@@ -93,8 +98,9 @@ class Logs {
 		// Queued sends are logged when Queue replays them; avoid premature fallback logs during enqueue.
 		add_action( 'core_smtp_mailcatcher_send_enqueued', [ $this, 'on_send_enqueued' ], 10, 2 );
 
-		// Fallback WordPress hooks: capture wp_mail() sends even if another plugin overrides $phpmailer.
+		// Fallback WordPress hooks: capture wp_mail() sends even if another plugin overrides $phpmailer or short-circuits pre_wp_mail.
 		add_filter( 'wp_mail', [ $this, 'on_wp_mail_reset' ], -PHP_INT_MAX );
+		add_filter( 'pre_wp_mail', [ $this, 'on_pre_wp_mail' ], PHP_INT_MAX, 2 );
 		add_action( 'wp_mail_succeeded', [ $this, 'on_wp_mail_succeeded' ], PHP_INT_MAX );
 		add_action( 'wp_mail_failed', [ $this, 'on_wp_mail_failed' ], PHP_INT_MAX );
 
@@ -232,8 +238,33 @@ class Logs {
 	 */
 	public function on_wp_mail_reset( array $args ): array {
 		$this->handled_by_mailcatcher = false;
+		$this->fallback_logged_id     = 0;
 		$this->last_wp_mail_args      = $args;
 		return $args;
+	}
+
+	/**
+	 * Capture `wp_mail()` calls short-circuited by third-party plugins via `pre_wp_mail`.
+	 *
+	 * @param mixed                $pre  Pre-filtered return value (`null` to continue, `bool` if short-circuited).
+	 * @param array<string, mixed> $atts Normalized `wp_mail()` attributes.
+	 *
+	 * @return mixed
+	 */
+	public function on_pre_wp_mail( $pre, array $atts ) {
+		if ( null === $pre || $this->handled_by_mailcatcher || $this->fallback_logged_id > 0 ) {
+			return $pre;
+		}
+		if ( false === $pre ) {
+			$this->fallback_logged_id = $this->persist_from_wp_mail_data(
+				$atts,
+				Email::STATUS_UNSENT,
+				__( 'Email blocked or failed inside pre_wp_mail filter.', 'core-smtp' )
+			);
+		} else {
+			$this->fallback_logged_id = $this->persist_from_wp_mail_data( $atts, Email::STATUS_SENT );
+		}
+		return $pre;
 	}
 
 	/**
@@ -246,7 +277,10 @@ class Logs {
 			$this->handled_by_mailcatcher = false;
 			return;
 		}
-		$this->persist_from_wp_mail_data( $mail_data, Email::STATUS_SENT );
+		if ( $this->fallback_logged_id > 0 ) {
+			return;
+		}
+		$this->fallback_logged_id = $this->persist_from_wp_mail_data( $mail_data, Email::STATUS_SENT );
 	}
 
 	/**
@@ -259,8 +293,17 @@ class Logs {
 			$this->handled_by_mailcatcher = false;
 			return;
 		}
-		$mail_data = method_exists( $error, 'get_error_data' ) ? $error->get_error_data() : [];
-		$this->persist_from_wp_mail_data(
+		if ( $this->fallback_logged_id > 0 ) {
+			$existing = self::get_email( $this->fallback_logged_id );
+			if ( $existing ) {
+				$existing->status     = Email::STATUS_UNSENT;
+				$existing->error_text = $error->get_error_message();
+				$existing->save();
+			}
+			return;
+		}
+		$mail_data                = method_exists( $error, 'get_error_data' ) ? $error->get_error_data() : [];
+		$this->fallback_logged_id = $this->persist_from_wp_mail_data(
 			is_array( $mail_data ) ? $mail_data : [],
 			Email::STATUS_UNSENT,
 			$error->get_error_message()

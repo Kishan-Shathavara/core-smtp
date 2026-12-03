@@ -107,6 +107,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 			path.join(SRC_DIR, 'views', 'LogsView.jsx'),
 			path.join(SRC_DIR, 'views', 'ReportsView.jsx'),
 			path.join(SRC_DIR, 'views', 'ToolsView.jsx'),
+			path.join(SRC_DIR, 'views', 'DocsView.jsx'),
 			path.join(SRC_DIR, 'views', 'WizardView.jsx'),
 			path.join(SRC_DIR, 'App.jsx'),
 		],
@@ -130,11 +131,13 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	const { default: LogsView } = await loadMod('views/LogsView.js');
 	const { default: ReportsView } = await loadMod('views/ReportsView.js');
 	const { default: ToolsView } = await loadMod('views/ToolsView.js');
+	const { default: DocsView } = await loadMod('views/DocsView.js');
 	const { default: WizardView } = await loadMod('views/WizardView.js');
 	const { default: App } = await loadMod('App.js');
 
 	const sampleBootstrap = {
-		version: '2.0.0',
+		version: '5.0.0',
+		plugin_url: 'https://antigravity-dev.test/wp-content/plugins/core-smtp/',
 		site_name: 'Antigravity Test',
 		site_domain: 'antigravity-dev.test',
 		admin_email: 'admin@antigravity-dev.test',
@@ -204,7 +207,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	assert.ok(shellHtml.includes('aria-label="Core SMTP Sidebar"'), 'Shell renders vertical sidebar landmark');
 	assert.ok(shellHtml.includes('Open navigation menu'), 'Shell includes responsive mobile navigation drawer trigger');
 	assert.ok(shellHtml.includes('Smart Routing') && shellHtml.includes('Primary Mailer'), 'Shell expands Settings sub-navigation cleanly inside vertical sidebar');
-	assert.ok(shellHtml.includes('Core SMTP') && shellHtml.includes('Main Slot') && shellHtml.includes('Other SMTP'));
+	assert.ok(shellHtml.includes('Core SMTP') && shellHtml.includes('Main Slot') && shellHtml.includes('Other SMTP') && shellHtml.includes('Documentation'));
 	assert.equal(shellHtml.includes('>Wizard<'), false, 'Shell hides Setup Wizard from persistent navigation during normal usage');
 
 	// Verify all 19 mailer SVG brand logos render cleanly without external image assets.
@@ -239,6 +242,12 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 		['LogsView', LogsView, { initialLogId: 0, notify: () => {} }],
 		['ReportsView', ReportsView, { notify: () => {} }],
 		['ToolsView', ToolsView, { bootstrap: sampleBootstrap, activeTab: 'test', onTabChange: () => {}, onBootstrapRefresh: () => {}, notify: () => {} }],
+		['DocsViewOverview', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'overview', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
+		['DocsViewMailers', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'mailers', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
+		['DocsViewLogs', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'logs', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
+		['DocsViewAlerts', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'alerts', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
+		['DocsViewTools', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'tools', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
+		['DocsViewDeveloper', DocsView, { bootstrap: sampleBootstrap, activeSubTab: 'developer', setActiveSubTab: () => {}, onNavigate: () => {}, notify: () => {} }],
 		['WizardView', WizardView, { bootstrap: sampleBootstrap, onComplete: () => {}, onBootstrapRefresh: () => {}, notify: () => {} }],
 		['App', App, {}],
 	]) {
@@ -247,6 +256,24 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 		assert.ok(html.length > 20, `${name} produced non-empty HTML output`);
 		if (name === 'LogsView') {
 			assert.ok(html.includes('Live Auto-Sync') && html.includes('Refresh'), 'LogsView includes Live Auto-Sync toggle and manual Refresh button');
+		}
+		if (name === 'DocsViewOverview') {
+			assert.ok(html.includes('dashboard.avif') && html.includes('WordPress Site Health Check') && html.includes('Duplicate Plugin Detector'), 'DocsView overview covers dashboard, Site Health, and duplicate plugin detector');
+		}
+		if (name === 'DocsViewMailers') {
+			assert.ok(html.includes('settings-mailer.avif') && html.includes('Direct Sign-In') && html.includes('Amazon SES Verified Senders'), 'DocsView mailers covers 19 mailers, direct sign-in, and SES identities');
+		}
+		if (name === 'DocsViewLogs') {
+			assert.ok(html.includes('email-log-drawer.avif') && html.includes('print-view.avif') && html.includes('Automatic Delivery &amp; Bounce Updates'), 'DocsView logs covers auto-sync, tracking, webhooks, verifiers, and print view');
+		}
+		if (name === 'DocsViewAlerts') {
+			assert.ok(html.includes('settings-alerts.avif') && html.includes('26 Controls') && html.includes('Sending Limits (Rate Limiting)'), 'DocsView alerts covers 7 alert channels, queue, rate limiting, misc settings, and 26 controls');
+		}
+		if (name === 'DocsViewTools') {
+			assert.ok(html.includes('tools-test-dns.avif') && html.includes('reports.avif') && html.includes('Queue Monitor'), 'DocsView tools covers test email, DNS, export, importers, debug events, queue monitor, and reports');
+		}
+		if (name === 'DocsViewDeveloper') {
+			assert.ok(html.includes('CORE_SMTP_ON') && html.includes('wp core-smtp test') && html.includes('core_smtp_logs'), 'DocsView developer covers all constants, WP-CLI, REST routes, Abilities, and DB tables');
 		}
 	}
 

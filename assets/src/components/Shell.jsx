@@ -21,6 +21,9 @@ import {
 	Upload,
 	Bug,
 	Clock,
+	BookOpen,
+	Terminal,
+	Activity,
 } from 'lucide-react';
 import { Button } from './UI';
 import MailerLogo from './MailerLogo';
@@ -43,12 +46,22 @@ export const TOOLS_SUB_ITEMS = [
 	{ id: 'queue', label: 'Queue Monitor', icon: Clock },
 ];
 
+export const DOCS_SUB_ITEMS = [
+	{ id: 'overview', label: 'Getting Started', icon: LayoutDashboard },
+	{ id: 'mailers', label: 'Email Providers', icon: Layers },
+	{ id: 'logs', label: 'Logs & Print', icon: Activity },
+	{ id: 'alerts', label: 'Alerts & Blocking', icon: Bell },
+	{ id: 'tools', label: 'Test, DNS & Reports', icon: Wrench },
+	{ id: 'developer', label: 'Advanced & CLI', icon: Terminal },
+];
+
 const NAV_ITEMS = [
 	{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
 	{ id: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SUB_ITEMS },
 	{ id: 'logs', label: 'Email Log', icon: Mail },
 	{ id: 'reports', label: 'Reports', icon: BarChart3 },
 	{ id: 'tools', label: 'Tools', icon: Wrench, children: TOOLS_SUB_ITEMS },
+	{ id: 'docs', label: 'Documentation', icon: BookOpen, children: DOCS_SUB_ITEMS },
 ];
 
 function SidebarContent({ activeView, activeSubTab, onNavigate, bootstrap, onCloseMobile }) {

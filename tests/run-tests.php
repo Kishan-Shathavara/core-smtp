@@ -1006,30 +1006,25 @@ assert_true(
 	'Logs::on_wp_mail_failed captures failed external wp_mail() calls with error text'
 );
 
-// Test RawMailParser deduplication & MIME parsing for direct PHP mail() sends.
-$coreSmtpRaw = "From: a@example.com\r\nTo: b@example.com\r\nSubject: CoreSMTP\r\nX-Mailer: CoreSMTP/Mailer/mail 5.0.0\r\n\r\nSkip me";
+// Test pre_wp_mail short-circuit fallback logging (both true and false without duplicating wp_mail_succeeded).
+$logsSvc->on_wp_mail_reset( [ 'to' => 'pre@example.com', 'subject' => 'Pre Filter Sent', 'message' => 'Short-circuit body', 'headers' => [], 'attachments' => [] ] );
+$preRet = $logsSvc->on_pre_wp_mail( true, [ 'to' => [ 'pre@example.com' ], 'subject' => 'Pre Filter Sent', 'message' => 'Short-circuit body', 'headers' => [], 'attachments' => [] ] );
+$logsSvc->on_wp_mail_succeeded( [ 'to' => [ 'pre@example.com' ], 'subject' => 'Pre Filter Sent', 'message' => 'Short-circuit body', 'headers' => [], 'attachments' => [] ] );
 assert_true(
-	CoreSMTP\Logs\RawMailParser::is_core_smtp_message( $coreSmtpRaw ) === true
-	&& CoreSMTP\Logs\RawMailParser::record( $coreSmtpRaw ) === 0,
-	'RawMailParser ignores CoreSMTP/Mailer messages to prevent double-logging Default mail() sends'
+	$preRet === true
+	&& count( $GLOBALS['wpdb']->insertedLogs ) === 3
+	&& ( $GLOBALS['wpdb']->insertedLogs[2]['mailer'] ?? '' ) === 'wp-mail-external'
+	&& (int) ( $GLOBALS['wpdb']->insertedLogs[2]['status'] ?? -1 ) === CoreSMTP\Logs\Email::STATUS_SENT,
+	'Logs::on_pre_wp_mail logs short-circuited external wp_mail() once without duplicating wp_mail_succeeded'
 );
 
-$rawMultipart = "From: Raw Sender <raw@example.com>\r\n"
-	. "To: dest@example.com\r\n"
-	. "Subject: Raw PHP Test\r\n"
-	. "X-PHP-Originating-Script: 1000:contact-form.php\r\n"
-	. "Content-Type: multipart/alternative; boundary=\"b123\"\r\n\r\n"
-	. "--b123\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nPlain text body\r\n"
-	. "--b123\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>HTML raw body</p>\r\n--b123--\r\n";
-$rawLogId = CoreSMTP\Logs\RawMailParser::record( $rawMultipart, true );
+$logsSvc->on_wp_mail_reset( [ 'to' => 'prefail@example.com', 'subject' => 'Pre Filter Blocked', 'message' => 'Blocked body', 'headers' => [], 'attachments' => [] ] );
+$preFailRet = $logsSvc->on_pre_wp_mail( false, [ 'to' => [ 'prefail@example.com' ], 'subject' => 'Pre Filter Blocked', 'message' => 'Blocked body', 'headers' => [], 'attachments' => [] ] );
 assert_true(
-	$rawLogId > 0
-	&& count( $GLOBALS['wpdb']->insertedLogs ) === 3
-	&& ( $GLOBALS['wpdb']->insertedLogs[2]['mailer'] ?? '' ) === 'php-mail'
-	&& ( $GLOBALS['wpdb']->insertedLogs[2]['initiator_name'] ?? '' ) === 'PHP mail()'
-	&& ( $GLOBALS['wpdb']->insertedLogs[2]['initiator_file'] ?? '' ) === 'contact-form.php'
-	&& false !== strpos( (string) ( $GLOBALS['wpdb']->insertedLogs[2]['content_html'] ?? '' ), '<p>HTML raw body</p>' ),
-	'RawMailParser parses multipart raw PHP mail() messages and records php-mail log with originating script'
+	$preFailRet === false
+	&& count( $GLOBALS['wpdb']->insertedLogs ) === 4
+	&& (int) ( $GLOBALS['wpdb']->insertedLogs[3]['status'] ?? -1 ) === CoreSMTP\Logs\Email::STATUS_UNSENT,
+	'Logs::on_pre_wp_mail logs failed/blocked short-circuited wp_mail() cleanly'
 );
 $GLOBALS['wpdb'] = $origWpdb2;
 

@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Post-v5.0 Enhancements
 
 ### Added
+- **Built-In Documentation Hub & Screenshot Guide** (`Phase 19`, [`DocsView.jsx`](assets/src/views/DocsView.jsx), [`Shell.jsx`](assets/src/components/Shell.jsx), [`App.jsx`](assets/src/App.jsx), [`Area.php`](src/Admin/Area.php), [`RestController.php`](src/Admin/RestController.php)):
+  - Added the **Documentation** submenu (`admin.php?page=core-smtp-docs`) and 6-section sidebar workspace (**Overview & Dashboard**, **Mailers & Routing**, **Logs, Tracking & Print**, **Alerts, Limits & Controls**, **Tools, DNS & Reports**, **Constants, CLI & API**).
+  - Bundled 9 anonymized, optimized `1280x800` AVIF screenshots (`assets/images/docs/*.avif`, `326.8 KB` total, `example.com` demo data) with annotated step callouts, click-to-zoom Lightbox (`Esc`/Close), live cross-section search, complete 19-mailer & settings tables, copyable `wp-config.php` constants & WP-CLI snippets, and direct SPA quick-jump buttons.
 - **Standalone Email Log Print View & Auto-Sync Refresh Controls** (`Phase 18`, [`LogsPage.php`](src/Admin/LogsPage.php), [`Logs.php`](src/Logs/Logs.php), [`RestController.php`](src/Admin/RestController.php), [`LogsView.jsx`](assets/src/views/LogsView.jsx)):
   - Dispatched `mode=print` early on `admin_init` with `core_smtp_log_print_{id}` nonce verification so the print document no longer renders inside WordPress Admin chrome.
   - Replaced the clipped fixed `500px` `<iframe>` with DOMDocument-sanitized full-height print HTML (`Logs::sanitize_print_html()`), structured summary metadata grid, `@media print` styling, **Include Technical Headers** toggle, **Print** button, and **Close** button (`window.close()` with return-URL fallback and `Escape` key support).

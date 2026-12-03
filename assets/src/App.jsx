@@ -8,6 +8,7 @@ import SettingsView from './views/SettingsView';
 import LogsView from './views/LogsView';
 import ReportsView from './views/ReportsView';
 import ToolsView from './views/ToolsView';
+import DocsView from './views/DocsView';
 import WizardView from './views/WizardView';
 
 const PAGE_SLUGS = {
@@ -16,6 +17,7 @@ const PAGE_SLUGS = {
 	logs: 'core-smtp-logs',
 	reports: 'core-smtp-reports',
 	tools: 'core-smtp-tools',
+	docs: 'core-smtp-docs',
 };
 
 function syncBrowserAndWpMenu(view, subTab = null) {
@@ -24,7 +26,7 @@ function syncBrowserAndWpMenu(view, subTab = null) {
 		const url = new URL(window.location.href);
 		url.searchParams.set('page', PAGE_SLUGS[view]);
 		url.searchParams.delete('email_id');
-		if ((view === 'settings' || view === 'tools') && subTab) {
+		if ((view === 'settings' || view === 'tools' || view === 'docs') && subTab) {
 			url.searchParams.set('tab', subTab);
 		} else {
 			url.searchParams.delete('tab');
@@ -59,6 +61,7 @@ export default function App() {
 	);
 	const [settingsTab, setSettingsTab] = useState(cfg.initialView === 'settings' && cfg.initialTab ? cfg.initialTab : 'general');
 	const [toolsTab, setToolsTab] = useState(cfg.initialView === 'tools' && cfg.initialTab ? cfg.initialTab : 'test');
+	const [docsTab, setDocsTab] = useState(cfg.initialView === 'docs' && cfg.initialTab ? cfg.initialTab : 'overview');
 	const [inspectLogId, setInspectLogId] = useState(cfg.initialLogId ? Number(cfg.initialLogId) : null);
 	const [bootstrap, setBootstrap] = useState(null);
 	const [toasts, setToasts] = useState([]);
@@ -101,9 +104,12 @@ export default function App() {
 		} else if (view === 'tools') {
 			resolvedSub = subTab || toolsTab;
 			if (subTab) setToolsTab(subTab);
+		} else if (view === 'docs') {
+			resolvedSub = subTab || docsTab;
+			if (subTab) setDocsTab(subTab);
 		}
 		syncBrowserAndWpMenu(view, resolvedSub);
-	}, [bootstrap?.wizard_completed, settingsTab, toolsTab]);
+	}, [bootstrap?.wizard_completed, settingsTab, toolsTab, docsTab]);
 
 	const handleInspectLog = useCallback((logId) => {
 		setInspectLogId(logId);
@@ -112,7 +118,14 @@ export default function App() {
 	}, []);
 
 	const effectiveView = bootstrap?.wizard_completed && activeView === 'wizard' ? 'dashboard' : activeView;
-	const activeSubTab = effectiveView === 'settings' ? settingsTab : effectiveView === 'tools' ? toolsTab : null;
+	const activeSubTab =
+		effectiveView === 'settings'
+			? settingsTab
+			: effectiveView === 'tools'
+				? toolsTab
+				: effectiveView === 'docs'
+					? docsTab
+					: null;
 
 	return (
 		<Shell activeView={effectiveView} activeSubTab={activeSubTab} onNavigate={navigate} bootstrap={bootstrap}>
@@ -141,6 +154,15 @@ export default function App() {
 							bootstrap={bootstrap}
 							activeSubTab={toolsTab}
 							setActiveSubTab={(tab) => navigate('tools', tab)}
+							notify={notify}
+						/>
+					)}
+					{effectiveView === 'docs' && (
+						<DocsView
+							bootstrap={bootstrap}
+							activeSubTab={docsTab}
+							setActiveSubTab={(tab) => navigate('docs', tab)}
+							onNavigate={navigate}
 							notify={notify}
 						/>
 					)}

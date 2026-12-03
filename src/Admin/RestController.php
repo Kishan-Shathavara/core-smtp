@@ -126,6 +126,7 @@ class RestController {
 		return new \WP_REST_Response(
 			[
 				'version'               => CORE_SMTP_VERSION,
+				'plugin_url'            => CORE_SMTP_PLUGIN_URL,
 				'site_name'             => get_bloginfo( 'name' ),
 				'site_domain'           => WP::get_site_domain(),
 				'admin_email'           => get_option( 'admin_email', '' ),
@@ -447,43 +448,6 @@ class RestController {
 			'rate_limit'        => $global->get_group( 'rate_limit' ),
 			'debug_events'      => $global->get_group( 'debug_events' ),
 			'connections'       => $this->serialize_connections(),
-			'capture_status'    => $this->build_capture_status(),
-		];
-	}
-
-	/**
-	 * Inspect external `wp_mail()` and raw PHP `mail()` logging readiness.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function build_capture_status(): array {
-		$sendmail_path = (string) ini_get( 'sendmail_path' );
-		$mail_log      = (string) ini_get( 'mail.log' );
-		$relay_active  = false !== stripos( $sendmail_path, 'core-smtp-sendmail.php' );
-
-		$php_bin = defined( 'PHP_BINDIR' )
-			? rtrim( str_replace( '\\', '/', (string) PHP_BINDIR ), '/' ) . ( 'Windows' === PHP_OS_FAMILY ? '/php.exe' : '/php' )
-			: 'php';
-		$script  = str_replace( '\\', '/', CORE_SMTP_PLUGIN_DIR ) . 'bin/core-smtp-sendmail.php';
-		$host    = WP::get_site_domain();
-
-		if ( $relay_active ) {
-			$suggested = $sendmail_path;
-		} else {
-			$suggested = $php_bin . ' ' . $script . ( '' !== $host ? ' --host ' . $host : '' );
-			if ( '' !== trim( $sendmail_path ) ) {
-				$b64        = rtrim( strtr( base64_encode( trim( $sendmail_path ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-				$suggested .= ' --relay-b64 ' . $b64;
-			}
-		}
-
-		return [
-			'wp_mail_fallback_active' => Logs::is_enabled(),
-			'raw_relay_active'        => $relay_active,
-			'sendmail_path'           => $sendmail_path,
-			'mail_log'                => $mail_log,
-			'php_ini'                 => (string) ( php_ini_loaded_file() ?: '' ),
-			'suggested_sendmail_path' => 'sendmail_path = "' . $suggested . '"',
 		];
 	}
 

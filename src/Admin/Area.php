@@ -57,6 +57,7 @@ class Area {
 		add_submenu_page( self::SLUG, __( 'Email Log', 'core-smtp' ), __( 'Email Log', 'core-smtp' ), $cap, 'core-smtp-logs', [ $this->logs_page, 'render' ] );
 		add_submenu_page( self::SLUG, __( 'Email Reports', 'core-smtp' ), __( 'Email Reports', 'core-smtp' ), $cap, 'core-smtp-reports', [ $this, 'render_reports_page' ] );
 		add_submenu_page( self::SLUG, __( 'Tools', 'core-smtp' ), __( 'Tools', 'core-smtp' ), $cap, 'core-smtp-tools', [ $this, 'render_tools_page' ] );
+		add_submenu_page( self::SLUG, __( 'Documentation', 'core-smtp' ), __( 'Documentation', 'core-smtp' ), $cap, 'core-smtp-docs', [ $this, 'render_docs_page' ] );
 
 		// Register Setup Wizard as a hidden page so it only surfaces automatically after a fresh install.
 		add_submenu_page( '', __( 'Setup Wizard', 'core-smtp' ), __( 'Setup Wizard', 'core-smtp' ), $cap, 'core-smtp-wizard', [ $this->wizard, 'render' ] );
@@ -117,6 +118,7 @@ class Area {
 			'core-smtp-logs'     => 'logs',
 			'core-smtp-reports'  => 'reports',
 			'core-smtp-tools'    => 'tools',
+			'core-smtp-docs'     => 'docs',
 			'core-smtp-wizard'   => $wizard_completed ? 'dashboard' : 'wizard',
 		];
 
@@ -124,6 +126,7 @@ class Area {
 		$default_tabs = [
 			'settings' => 'general',
 			'tools'    => 'test',
+			'docs'     => 'overview',
 		];
 		$initial_tab  = '' !== $tab ? $tab : ( $default_tabs[ $initial_view ] ?? '' );
 
@@ -139,6 +142,7 @@ class Area {
 			'coreSmtpApp',
 			[
 				'restUrl'         => esc_url_raw( rest_url( 'core-smtp/v1' ) ),
+				'pluginUrl'       => esc_url_raw( CORE_SMTP_PLUGIN_URL ),
 				'nonce'           => wp_create_nonce( 'wp_rest' ),
 				'initialView'     => $initial_view,
 				'initialTab'      => $initial_tab,
@@ -209,6 +213,10 @@ class Area {
 	}
 
 	public function render_tools_page(): void {
+		$this->render_react_mount();
+	}
+
+	public function render_docs_page(): void {
 		$this->render_react_mount();
 	}
 }
