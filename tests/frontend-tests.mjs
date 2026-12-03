@@ -245,6 +245,31 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 		const html = renderToStaticMarkup(React.createElement(Comp, props));
 		assert.equal(typeof html, 'string', `${name} rendered to HTML cleanly`);
 		assert.ok(html.length > 20, `${name} produced non-empty HTML output`);
+		if (name === 'LogsView') {
+			assert.ok(html.includes('Live Auto-Sync') && html.includes('Refresh'), 'LogsView includes Live Auto-Sync toggle and manual Refresh button');
+		}
+	}
+
+	// Verify notifyLogsUpdated / subscribeLogsUpdated pub-sub event bus cleanly.
+	const { notifyLogsUpdated, subscribeLogsUpdated } = await import(pathToFileURL(path.join(SRC_DIR, 'api.js')).href);
+	const origWin = globalThis.window;
+	try {
+		const listeners = {};
+		let calls = 0;
+		globalThis.window = {
+			addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+			removeEventListener: (ev, fn) => { listeners[ev] = (listeners[ev] || []).filter((f) => f !== fn); },
+			dispatchEvent: (ev) => { (listeners[ev.type] || []).forEach((fn) => fn(ev)); },
+			localStorage: { setItem: () => {} },
+		};
+		const unsub = subscribeLogsUpdated(() => { calls++; });
+		notifyLogsUpdated();
+		assert.equal(calls, 1, 'subscribeLogsUpdated triggers callback when notifyLogsUpdated fires');
+		unsub();
+		notifyLogsUpdated();
+		assert.equal(calls, 1, 'unsubscribe stops further log sync callbacks');
+	} finally {
+		globalThis.window = origWin;
 	}
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });

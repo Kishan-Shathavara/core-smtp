@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Send, Globe, Download, Upload, Bug, Clock, CheckCircle2, AlertTriangle, XCircle, Trash2 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Field, Toggle, Checkbox, ConfirmModal } from '../components/UI';
 import { ToolsSkeleton } from '../components/Skeletons';
 
@@ -152,8 +152,8 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 				body: { to: testTo, connection_id: testConn, is_html: testHtml },
 			});
 			setTestRes(res);
-			if (res.dns_check) setDnsRes(res.dns_check);
 			notify(res.ok ? 'Test email delivered!' : `Test email failed: ${res.error}`, res.ok ? 'success' : 'error');
+			notifyLogsUpdated();
 		} catch (err) {
 			notify(err.message, 'error');
 		} finally {
@@ -265,6 +265,7 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 			const res = await apiRequest('/admin/tools/queue/process', { method: 'POST' });
 			setQueueState({ enabled: queueState.enabled, pending: res.pending });
 			notify(`Processed ${res.processed} queued email(s).`, 'success');
+			notifyLogsUpdated();
 		} catch (err) {
 			notify(err.message, 'error');
 		}
@@ -282,14 +283,14 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 									required
 									value={testTo}
 									onChange={(e) => setTestTo(e.target.value)}
-									className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+									className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-violet-500 focus:outline-none"
 								/>
 							</Field>
 							<Field label="Connection">
 								<select
 									value={testConn}
 									onChange={(e) => setTestConn(e.target.value)}
-									className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+									className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-violet-500 focus:outline-none"
 								>
 									{(bootstrap?.connections || []).map((c) => (
 										<option key={c.id} value={c.id}>{c.title}</option>
@@ -303,8 +304,77 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 								description="Disable to test plain-text delivery."
 							/>
 							{testRes && (
-								<div className={`p-3.5 rounded-xl border text-sm ${testRes.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
-									{testRes.ok ? 'Test email sent successfully!' : `Failed: ${testRes.error}`}
+								<div className={`p-3.5 rounded-xl border text-sm space-y-2 ${testRes.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
+									<div className="font-medium">
+										{testRes.ok ? 'Test email sent successfully!' : `Failed: ${testRes.error}`}
+									</div>
+									{testRes.diagnostics && (
+										<div className="text-xs space-y-1.5 pt-1 border-t border-black/10">
+											<div className="flex flex-wrap gap-x-4 gap-y-1">
+												<span>
+													<strong>Mailer:</strong> {testRes.diagnostics.mailer_title || testRes.diagnostics.actual_mailer} ({testRes.diagnostics.actual_mailer})
+												</span>
+												<span>
+													<strong>From:</strong> {testRes.diagnostics.from_email || '—'}
+												</span>
+												{testRes.diagnostics.smtp_host && (
+													<span>
+														<strong>SMTP:</strong> {testRes.diagnostics.smtp_host}:{testRes.diagnostics.smtp_port}
+														{testRes.diagnostics.smtp_encryption ? ` (${testRes.diagnostics.smtp_encryption})` : ''}
+													</span>
+												)}
+												{testRes.diagnostics.smtp_user && (
+													<span>
+														<strong>Auth User:</strong> {testRes.diagnostics.smtp_user}
+													</span>
+												)}
+												<span>
+													<strong>Handler:</strong> {testRes.diagnostics.phpmailer_class || 'Bypassed (pre_wp_mail)'}
+												</span>
+											</div>
+											{testRes.diagnostics.enqueued && (
+												<p className="m-0 text-amber-800">
+													<strong>Notice:</strong> This email was placed into the Core SMTP async Queue instead of sending immediately. Run Queue processing or check <strong>Tools → Queue Monitor</strong>.
+												</p>
+											)}
+											{!testRes.diagnostics.phpmailer_init_ran && (
+												<p className="m-0 text-amber-800">
+													<strong>Warning:</strong> WordPress <code>phpmailer_init</code> did not run—another plugin or mu-plugin intercepted <code>wp_mail()</code> via <code>pre_wp_mail</code> before Core SMTP could send it.
+												</p>
+											)}
+											{testRes.ok && testRes.diagnostics.actual_mailer === 'mail' && (
+												<p className="m-0 text-amber-800">
+													PHP <code>mail()</code> only confirms your server accepted the message into its local mail queue—check Spam/Junk or configure an authenticated SMTP / API mailer if the inbox does not receive it.
+												</p>
+											)}
+											{testRes.ok && testRes.diagnostics.actual_mailer === 'smtp' && (
+												<p className="m-0 text-slate-700">
+													Check the SMTP server response below to confirm the remote server (not a hosting proxy) returned <code>250 OK</code>, and check your Spam/Junk folder or ensure From Email matches your SMTP domain.
+												</p>
+											)}
+											{/^wordpress@/i.test(testRes.diagnostics.from_email || '') && (
+												<p className="m-0 text-amber-800">
+													<strong>Note:</strong> From Email is still WordPress default (<code>{testRes.diagnostics.from_email}</code>). Many live hosts (such as SiteGround) silently drop or reject messages unless <strong>From Email</strong> in Settings matches a real mailbox / authenticated SMTP username and <strong>Force From Email</strong> is enabled.
+												</p>
+											)}
+											{Array.isArray(testRes.diagnostics.smtp_transcript) && testRes.diagnostics.smtp_transcript.length > 0 ? (
+												<details open className="mt-1">
+													<summary className="cursor-pointer font-semibold select-none">
+														SMTP Transcript ({testRes.diagnostics.smtp_transcript.length} lines)
+													</summary>
+													<pre className="mt-1.5 p-2 rounded-lg bg-slate-900 text-slate-100 text-[11px] overflow-x-auto max-h-44 whitespace-pre-wrap">
+														{testRes.diagnostics.smtp_transcript.join('\n')}
+													</pre>
+												</details>
+											) : (
+												testRes.diagnostics.actual_mailer === 'smtp' && (
+													<p className="m-0 text-amber-800">
+														<strong>SMTP Transcript:</strong> 0 lines captured (<code>phpmailer_init_ran={String(Boolean(testRes.diagnostics.phpmailer_init_ran))}</code>, <code>smtp_send_called={String(Boolean(testRes.diagnostics.smtp_send_called))}</code>, handler=<code>{testRes.diagnostics.phpmailer_class || 'none'}</code>). Another plugin/host relay may have intercepted <code>wp_mail()</code> or suppressed PHPMailer debug output.
+													</p>
+												)
+											)}
+										</div>
+									)}
 								</div>
 							)}
 							<Button type="submit" loading={testSending}>

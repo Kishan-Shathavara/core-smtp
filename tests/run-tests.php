@@ -49,11 +49,14 @@ $GLOBALS['cs_mail_calls'] = [];
 class WP_Error {
 	public string $code;
 	public string $message;
-	public function __construct( string $code = '', string $message = '' ) {
+	public $data;
+	public function __construct( string $code = '', string $message = '', $data = '' ) {
 		$this->code    = $code;
 		$this->message = $message;
+		$this->data    = $data;
 	}
 	public function get_error_message(): string { return $this->message; }
+	public function get_error_data( string $code = '' ) { return $this->data; }
 }
 function is_wp_error( $thing ): bool { return $thing instanceof WP_Error; }
 class WP_REST_Server { const READABLE = 'GET'; const CREATABLE = 'POST'; }
@@ -112,7 +115,12 @@ function __( string $text, string $domain = 'default' ): string { return $text; 
 function _n( string $single, string $plural, int $number, string $domain = 'default' ): string { return 1 === $number ? $single : $plural; }
 function esc_html( string $text ): string { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_html__( string $text, string $domain = 'default' ): string { return esc_html( $text ); }
+function esc_html_e( string $text, string $domain = 'default' ): void { echo esc_html( $text ); }
 function esc_attr( string $text ): string { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
+function esc_attr__( string $text, string $domain = 'default' ): string { return esc_attr( $text ); }
+function language_attributes(): void { echo 'lang="en-US"'; }
+function bloginfo( string $show = '' ): void { echo 'charset' === $show ? 'UTF-8' : 'Test Site'; }
+function wp_kses_post( string $data ): string { return strip_tags( $data, '<p><a><b><strong><i><em><ul><ol><li><table><tr><td><th><pre><code><style><div><span><img><h1><h2><h3><br>' ); }
 function esc_url( string $url ): string { return $url; }
 function esc_url_raw( string $url ): string {
 	$url = trim( $url );
@@ -603,10 +611,14 @@ assert_true( $rest->check_permission() === true, 'RestController grants authoriz
 function dbDelta( $queries = '' ): array { return []; }
 $GLOBALS['wpdb'] = new class {
 	public string $prefix = 'wp_';
+	public int $insert_id = 0;
 	public function prepare( string $q, ...$a ): string { return $q; }
 	public function get_var( string $q ) { return null; }
 	public function get_row( string $q = '', $output = 'OBJECT' ) { return null; }
 	public function get_results( string $q, $output = 'OBJECT' ): array { return []; }
+	public function insert( string $table, array $data, $format = null ) { $this->insert_id++; return 1; }
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) { return 1; }
+	public function query( string $q ) { return 0; }
 	public function get_charset_collate(): string { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
 };
 
@@ -816,6 +828,265 @@ assert_true(
 	&& ( $resetLayoutResp->data['layout'][0]['id'] ?? '' ) === 'metrics',
 	'RestController::save_dashboard_layout resets widget arrangement back to default'
 );
+
+// Regression test: saving full get_settings() payload with mail.mailer = 'smtp' must not be overwritten by providers['mail'].
+$fullPayload = $rest->get_settings( new WP_REST_Request( [ 'connection_id' => 'primary' ] ) )->data;
+$fullPayload['mail']['mailer']     = 'smtp';
+$fullPayload['mail']['from_email'] = 'smtp-check@example.com';
+$fullPayload['providers']['smtp']['host'] = 'smtp.saved.local';
+$smtpSaveResp = $rest->save_settings( new WP_REST_Request( [], $fullPayload ) );
+assert_true(
+	$smtpSaveResp->status === 200
+	&& ( $smtpSaveResp->data['mail']['mailer'] ?? '' ) === 'smtp'
+	&& $opts->get( 'mail', 'mailer' ) === 'smtp'
+	&& $opts->get( 'mail', 'from_email' ) === 'smtp-check@example.com'
+	&& $opts->get( 'smtp', 'host' ) === 'smtp.saved.local',
+	'RestController::save_settings preserves mail.mailer=smtp when full settings payload (incl. providers.mail) is submitted'
+);
+
+$opts->set( [ 'mail' => [ 'mailer' => 'resend', 'from_email' => 'sender@example.com' ], 'resend' => [ 'api_key' => 're_test_key' ] ] );
+$GLOBALS['cs_http_mock'] = static fn() => [ 'response' => [ 'code' => 200 ], 'headers' => [], 'body' => '{"id":"re_test_1"}' ];
+$GLOBALS['cs_mail_calls'] = [];
+$testEmailResp = $rest->send_test_email( new WP_REST_Request( [], [ 'to' => 'verify@example.com', 'connection_id' => 'primary', 'is_html' => true ] ) );
+$lastMailBody  = (string) ( end( $GLOBALS['cs_mail_calls'] )['message'] ?? '' );
+$lastHttpArgs  = end( $GLOBALS['cs_http_calls'] );
+$lastHttpBody  = json_decode( (string) ( $lastHttpArgs['args']['body'] ?? '{}' ), true );
+$GLOBALS['cs_http_mock'] = null;
+assert_true(
+	$testEmailResp->status === 200
+	&& ( $testEmailResp->data['ok'] ?? false ) === true
+	&& ! array_key_exists( 'dns_check', $testEmailResp->data )
+	&& ( $testEmailResp->data['diagnostics']['actual_mailer'] ?? '' ) === 'resend'
+	&& '' !== (string) ( $GLOBALS['phpmailer']->AltBody ?? '' ),
+	'RestController::send_test_email remains independent, populates AltBody, and returns diagnostics without DNS auto-run'
+);
+assert_true(
+	false !== strpos( $lastMailBody, 'Core SMTP' )
+	&& false !== strpos( $lastMailBody, 'Delivery Diagnostics' )
+	&& false !== strpos( $lastMailBody, 'Verify Click Tracking' )
+	&& false !== strpos( $lastMailBody, 'Open Email Log' )
+	&& false !== strpos( $lastMailBody, 'cid:core-smtp-logo' )
+	&& false !== strpos( $lastMailBody, 'verify@example.com' )
+	&& ( $lastHttpBody['attachments'][0]['content_id'] ?? '' ) === 'core-smtp-logo',
+	'HTML TestEmail renders branded template, click-tracking CTA buttons, and embeds Core SMTP plugin logo CID cleanly'
+);
+
+$GLOBALS['cs_http_mock'] = static fn() => [ 'response' => [ 'code' => 200 ], 'headers' => [], 'body' => '{"id":"re_test_2"}' ];
+$plainTestResp = $rest->send_test_email( new WP_REST_Request( [], [ 'to' => 'plain@example.com', 'connection_id' => 'primary', 'is_html' => false ] ) );
+$plainBody     = (string) ( end( $GLOBALS['cs_mail_calls'] )['message'] ?? '' );
+$GLOBALS['cs_http_mock'] = null;
+assert_true(
+	$plainTestResp->status === 200
+	&& ( $plainTestResp->data['ok'] ?? false ) === true
+	&& false !== strpos( $plainBody, 'Core SMTP Test Email' )
+	&& false === strpos( $plainBody, '<html' ),
+	'Plain-text TestEmail sends structured text diagnostics without HTML markup'
+);
+
+// 17. Email Log Statuses (all 5) & Multipart/HTML Tracking Injection + Display Pixel.
+$statusCheckMap = [
+	CoreSMTP\Logs\Email::STATUS_UNSENT    => 'Failed',
+	CoreSMTP\Logs\Email::STATUS_SENT      => 'Sent',
+	CoreSMTP\Logs\Email::STATUS_WAITING   => 'Awaiting Confirmation',
+	CoreSMTP\Logs\Email::STATUS_DELIVERED => 'Delivered',
+	CoreSMTP\Logs\Email::STATUS_BLOCKED   => 'Blocked',
+];
+$allLabelsMatch = true;
+foreach ( $statusCheckMap as $stCode => $stLabel ) {
+	$eObj = new CoreSMTP\Logs\Email();
+	$eObj->status = $stCode;
+	if ( $eObj->get_status_label() !== $stLabel ) {
+		$allLabelsMatch = false;
+	}
+}
+assert_true( $allLabelsMatch, 'Email Log supports all 5 status labels (Delivered, Sent, Awaiting Confirmation, Failed, Blocked)' );
+
+$opts->set( [ 'logs' => [ 'enabled' => true, 'open_email_tracking' => true, 'click_link_tracking' => true ] ] );
+add_filter( 'core_smtp_mailcatcher_last_log_id', static fn() => 42 );
+$mcTrack = new CoreSMTP\MailCatcher( true );
+$mcTrack->ContentType = 'multipart/alternative';
+$mcTrack->Body = '<html><body><p>Hello <a href="https://example.com/offer">Click</a></p></body></html>';
+$tracking->inject_tracking_code( $mcTrack );
+assert_true(
+	false !== strpos( $mcTrack->Body, '/core-smtp/v1/e/' )
+	&& false === strpos( $mcTrack->Body, 'display:none' )
+	&& false !== strpos( $mcTrack->Body, 'opacity:0' ),
+	'Tracking::inject_tracking_code injects open pixel (without display:none) and click link for multipart/alternative HTML emails'
+);
+
+// Simulate Tracking open event on a STATUS_SENT email log row and confirm promotion to STATUS_DELIVERED (3).
+$rowOverride = [
+	'id'        => 99,
+	'status'    => CoreSMTP\Logs\Email::STATUS_SENT,
+	'mailer'    => 'smtp',
+	'subject'   => 'Open Promo Test',
+	'people'    => '{"to":["u@example.com"]}',
+	'headers'   => '[]',
+	'date_sent' => gmdate( 'Y-m-d H:i:s' ),
+];
+$origWpdb = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class( $rowOverride ) {
+	private array $rowOverride;
+	public string $prefix = 'wp_';
+	public int $insert_id = 0;
+	public array $updatedStatuses = [];
+	public function __construct( array $rowOverride ) { $this->rowOverride = $rowOverride; }
+	public function prepare( string $q, ...$a ): string { return $q; }
+	public function get_var( string $q ) { return 0; }
+	public function get_row( string $q = '', $output = 'OBJECT' ) { return $this->rowOverride; }
+	public function get_results( string $q, $output = 'OBJECT' ): array { return []; }
+	public function insert( string $table, array $data, $format = null ) { $this->insert_id++; return 1; }
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) {
+		if ( isset( $data['status'] ) ) {
+			$this->updatedStatuses[] = (int) $data['status'];
+		}
+		return 1;
+	}
+	public function query( string $q ) { return 0; }
+	public function get_charset_collate(): string { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
+};
+$openHitUrl   = $tracking->build_tracking_url( [ 'email_log_id' => 99, 'event_type' => CoreSMTP\Logs\Tracking\Tracking::EVENT_OPEN ] );
+$openHitToken = basename( (string) parse_url( $openHitUrl, PHP_URL_PATH ) );
+$openHitResp  = $tracking->handle_tracking_request( new WP_REST_Request( [ 'token' => $openHitToken ] ) );
+assert_true(
+	$openHitResp->status === 200
+	&& in_array( CoreSMTP\Logs\Email::STATUS_DELIVERED, $GLOBALS['wpdb']->updatedStatuses, true ),
+	'Tracking::handle_tracking_request promotes Sent email log status to Delivered (3) on open'
+);
+$GLOBALS['wpdb'] = $origWpdb;
+
+// Test external wp_mail() fallback logging (on_wp_mail_succeeded / on_wp_mail_failed) and deduplication.
+$origWpdb2 = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class {
+	public string $prefix = 'wp_';
+	public int $insert_id = 0;
+	public array $insertedLogs = [];
+	public function prepare( string $q, ...$a ): string { return $q; }
+	public function get_var( string $q ) { return 0; }
+	public function get_row( string $q = '', $output = 'OBJECT' ) { return null; }
+	public function get_results( string $q, $output = 'OBJECT' ): array { return []; }
+	public function insert( string $table, array $data, $format = null ) {
+		$this->insert_id++;
+		$this->insertedLogs[] = $data;
+		return 1;
+	}
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) { return 1; }
+	public function query( string $q ) { return 0; }
+	public function get_charset_collate(): string { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
+};
+
+$logsSvc = new CoreSMTP\Logs\Logs();
+$logsSvc->on_wp_mail_reset( [ 'to' => 'ext@example.com', 'subject' => 'Ext Plugin Mail', 'message' => '<p>Hello Ext</p>', 'headers' => [ 'From: Ext <ext-sender@example.com>' ], 'attachments' => [] ] );
+$logsSvc->on_wp_mail_succeeded( [ 'to' => [ 'ext@example.com' ], 'subject' => 'Ext Plugin Mail', 'message' => '<p>Hello Ext</p>', 'headers' => [ 'From: Ext <ext-sender@example.com>' ], 'attachments' => [] ] );
+assert_true(
+	count( $GLOBALS['wpdb']->insertedLogs ) === 1
+	&& ( $GLOBALS['wpdb']->insertedLogs[0]['mailer'] ?? '' ) === 'wp-mail-external'
+	&& (int) ( $GLOBALS['wpdb']->insertedLogs[0]['status'] ?? -1 ) === CoreSMTP\Logs\Email::STATUS_SENT,
+	'Logs::on_wp_mail_succeeded logs external wp_mail() calls when MailCatcher did not handle send'
+);
+
+// Verify no duplicate is written when MailCatcher already handled the send.
+$connMock = core_smtp()->get_connections_manager()->get_primary_connection();
+$mcDummy  = new CoreSMTP\MailCatcher( true );
+$logsSvc->on_wp_mail_reset( [ 'to' => 'dup@example.com', 'subject' => 'Dup Check', 'message' => 'Body', 'headers' => [], 'attachments' => [] ] );
+$logsSvc->on_smtp_send_after( $mcDummy, $connMock );
+$logsSvc->on_wp_mail_succeeded( [ 'to' => [ 'dup@example.com' ], 'subject' => 'Dup Check', 'message' => 'Body', 'headers' => [], 'attachments' => [] ] );
+assert_true(
+	count( $GLOBALS['wpdb']->insertedLogs ) === 1,
+	'Logs::on_wp_mail_succeeded skips duplicate log when MailCatcher already handled send'
+);
+
+// Verify wp_mail_failed fallback captures failed external sends cleanly.
+$logsSvc->on_wp_mail_reset( [ 'to' => 'fail@example.com', 'subject' => 'Ext Fail Mail', 'message' => 'Fail body', 'headers' => [], 'attachments' => [] ] );
+$logsSvc->on_wp_mail_failed( new WP_Error( 'wp_mail_failed', 'External SMTP refused', [ 'to' => [ 'fail@example.com' ], 'subject' => 'Ext Fail Mail', 'message' => 'Fail body' ] ) );
+assert_true(
+	count( $GLOBALS['wpdb']->insertedLogs ) === 2
+	&& (int) ( $GLOBALS['wpdb']->insertedLogs[1]['status'] ?? -1 ) === CoreSMTP\Logs\Email::STATUS_UNSENT
+	&& false !== strpos( (string) ( $GLOBALS['wpdb']->insertedLogs[1]['error_text'] ?? '' ), 'External SMTP refused' ),
+	'Logs::on_wp_mail_failed captures failed external wp_mail() calls with error text'
+);
+
+// Test RawMailParser deduplication & MIME parsing for direct PHP mail() sends.
+$coreSmtpRaw = "From: a@example.com\r\nTo: b@example.com\r\nSubject: CoreSMTP\r\nX-Mailer: CoreSMTP/Mailer/mail 5.0.0\r\n\r\nSkip me";
+assert_true(
+	CoreSMTP\Logs\RawMailParser::is_core_smtp_message( $coreSmtpRaw ) === true
+	&& CoreSMTP\Logs\RawMailParser::record( $coreSmtpRaw ) === 0,
+	'RawMailParser ignores CoreSMTP/Mailer messages to prevent double-logging Default mail() sends'
+);
+
+$rawMultipart = "From: Raw Sender <raw@example.com>\r\n"
+	. "To: dest@example.com\r\n"
+	. "Subject: Raw PHP Test\r\n"
+	. "X-PHP-Originating-Script: 1000:contact-form.php\r\n"
+	. "Content-Type: multipart/alternative; boundary=\"b123\"\r\n\r\n"
+	. "--b123\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nPlain text body\r\n"
+	. "--b123\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>HTML raw body</p>\r\n--b123--\r\n";
+$rawLogId = CoreSMTP\Logs\RawMailParser::record( $rawMultipart, true );
+assert_true(
+	$rawLogId > 0
+	&& count( $GLOBALS['wpdb']->insertedLogs ) === 3
+	&& ( $GLOBALS['wpdb']->insertedLogs[2]['mailer'] ?? '' ) === 'php-mail'
+	&& ( $GLOBALS['wpdb']->insertedLogs[2]['initiator_name'] ?? '' ) === 'PHP mail()'
+	&& ( $GLOBALS['wpdb']->insertedLogs[2]['initiator_file'] ?? '' ) === 'contact-form.php'
+	&& false !== strpos( (string) ( $GLOBALS['wpdb']->insertedLogs[2]['content_html'] ?? '' ), '<p>HTML raw body</p>' ),
+	'RawMailParser parses multipart raw PHP mail() messages and records php-mail log with originating script'
+);
+$GLOBALS['wpdb'] = $origWpdb2;
+
+// Test Print View sanitization, standalone HTML output, Close button, and @media print CSS.
+$dirtyHtml = '<!DOCTYPE html><html><head><style>body { background: #eee; } .btn { color: #fff; }</style></head><body>'
+	. '<table class="btn"><tr><td><img src="cid:core-smtp-logo" alt="Logo" onerror="alert(1)">'
+	. '<a href="javascript:alert(2)" onclick="steal()">Bad Link</a>'
+	. '<a href="https://example.com/ok">Safe Link</a>'
+	. '<img src="https://example.com/wp-json/core-smtp/v1/e/abc123" width="1" height="1">'
+	. '<script>window.evil=1;</script></td></tr></table></body></html>';
+$cleanPrintHtml = CoreSMTP\Logs\Logs::sanitize_print_html( $dirtyHtml );
+assert_true(
+	false === stripos( $cleanPrintHtml, '<script' )
+	&& false === stripos( $cleanPrintHtml, 'onerror' )
+	&& false === stripos( $cleanPrintHtml, 'onclick' )
+	&& false === stripos( $cleanPrintHtml, 'javascript:alert' )
+	&& false === stripos( $cleanPrintHtml, '/core-smtp/v1/e/' )
+	&& false !== strpos( $cleanPrintHtml, 'core-smtp-logo.png' )
+	&& false !== strpos( $cleanPrintHtml, 'https://example.com/ok' )
+	&& false !== strpos( $cleanPrintHtml, '.core-smtp-print-body' ),
+	'Logs::sanitize_print_html removes XSS vectors & tracking pixels while preserving email layout and logo'
+);
+
+$origWpdb3 = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class {
+	public string $prefix = 'wp_';
+	public function prepare( string $q, ...$a ): string { return $q; }
+	public function get_var( string $q ) { return 0; }
+	public function get_row( string $q = '', $output = 'OBJECT' ) { return null; }
+	public function get_results( string $q, $output = 'OBJECT' ): array { return []; }
+};
+$printEmail = new CoreSMTP\Logs\Email();
+$printEmail->id             = 42;
+$printEmail->subject        = 'Invoice #42 Printable';
+$printEmail->status         = CoreSMTP\Logs\Email::STATUS_DELIVERED;
+$printEmail->mailer         = 'smtp';
+$printEmail->initiator_name = 'WooCommerce';
+$printEmail->people         = [ 'from' => 'shop@example.com', 'to' => [ 'buyer@example.com' ], 'cc' => [], 'bcc' => [] ];
+$printEmail->headers        = [ 'X-Test: 1' ];
+$printEmail->content_html   = $dirtyHtml;
+$printEmail->date_sent      = '2026-12-03 05:00:00';
+
+$logsPage  = new CoreSMTP\Admin\LogsPage();
+$printDoc  = $logsPage->render_print_html( $printEmail );
+assert_true(
+	false !== strpos( $printDoc, '<!DOCTYPE html>' )
+	&& false !== strpos( $printDoc, 'Invoice #42 Printable' )
+	&& false !== strpos( $printDoc, 'core-smtp-print-close' )
+	&& false !== strpos( $printDoc, 'window.close()' )
+	&& false !== strpos( $printDoc, 'window.print()' )
+	&& false !== strpos( $printDoc, '@media print' )
+	&& false === strpos( $printDoc, '<iframe' )
+	&& false === strpos( $printDoc, '#wpadminbar' )
+	&& false === strpos( $printDoc, '<script>window.evil' ),
+	'LogsPage::render_print_html renders standalone printable sheet with Close button, Print button, and zero iframe clipping'
+);
+$GLOBALS['wpdb'] = $origWpdb3;
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

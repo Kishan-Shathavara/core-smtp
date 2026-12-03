@@ -16,6 +16,8 @@ const ICON_SIZES = {
 
 const BRANDS = {
 	mail: { bg: 'bg-slate-100 text-slate-700 border-slate-200', title: 'PHP Mail' },
+	'php-mail': { bg: 'bg-amber-50 text-amber-700 border-amber-200', title: 'Raw PHP mail()' },
+	'wp-mail-external': { bg: 'bg-sky-50 text-sky-700 border-sky-200', title: 'External wp_mail()' },
 	smtp: { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', title: 'SMTP Relay' },
 	sendlayer: { bg: 'bg-sky-50 text-sky-600 border-sky-200', title: 'SendLayer' },
 	smtpcom: { bg: 'bg-orange-50 text-orange-600 border-orange-200', title: 'SMTP.com' },

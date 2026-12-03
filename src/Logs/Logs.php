@@ -35,6 +35,18 @@ class Logs {
 	 */
 	private int $current_parent_id = 0;
 
+	/**
+	 * Tracks whether the current `wp_mail()` call was already handled by MailCatcher.
+	 */
+	private bool $handled_by_mailcatcher = false;
+
+	/**
+	 * Latest `wp_mail()` arguments captured as context for fallback external logging.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $last_wp_mail_args = [];
+
 	public static function get_table_name(): string {
 		global $wpdb;
 		return ( isset( $wpdb ) ? $wpdb->prefix : 'wp_' ) . 'core_smtp_logs';
@@ -78,6 +90,14 @@ class Logs {
 		add_action( 'core_smtp_backup_connections_send_email_before', [ $this, 'on_backup_before' ], 10, 1 );
 		add_action( 'core_smtp_backup_connections_send_email_after', [ $this, 'on_backup_after' ] );
 
+		// Queued sends are logged when Queue replays them; avoid premature fallback logs during enqueue.
+		add_action( 'core_smtp_mailcatcher_send_enqueued', [ $this, 'on_send_enqueued' ], 10, 2 );
+
+		// Fallback WordPress hooks: capture wp_mail() sends even if another plugin overrides $phpmailer.
+		add_filter( 'wp_mail', [ $this, 'on_wp_mail_reset' ], -PHP_INT_MAX );
+		add_action( 'wp_mail_succeeded', [ $this, 'on_wp_mail_succeeded' ], PHP_INT_MAX );
+		add_action( 'wp_mail_failed', [ $this, 'on_wp_mail_failed' ], PHP_INT_MAX );
+
 		// Expose last log ID to MailCatcher.
 		add_filter( 'core_smtp_mailcatcher_last_log_id', fn() => $this->current_email_id );
 	}
@@ -89,7 +109,8 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Active connection.
 	 */
 	public function on_pre_send_before( $mailcatcher, ConnectionInterface $connection ): void {
-		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT );
+		$this->handled_by_mailcatcher = true;
+		$this->current_email_id       = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT );
 	}
 
 	/**
@@ -99,7 +120,8 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Active connection.
 	 */
 	public function on_smtp_send_before( $mailcatcher, ConnectionInterface $connection ): void {
-		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT, $this->current_email_id );
+		$this->handled_by_mailcatcher = true;
+		$this->current_email_id       = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT, $this->current_email_id );
 		if ( $this->current_email_id > 0 && Options::init()->get( 'logs', 'save_attachments', true ) ) {
 			( new Attachments() )->save_for_email( $this->current_email_id, $mailcatcher->getAttachments() );
 		}
@@ -112,12 +134,14 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Active connection.
 	 */
 	public function on_smtp_send_after( $mailcatcher, ConnectionInterface $connection ): void {
-		$email = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		$this->handled_by_mailcatcher = true;
+		$email                        = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
 		if ( $email ) {
 			$email->status     = Email::STATUS_SENT;
 			$email->message_id = trim( (string) $mailcatcher->getLastMessageID(), '<>' );
 			$email->save();
 		}
+		$this->current_email_id = 0;
 	}
 
 	/**
@@ -128,8 +152,9 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Active connection.
 	 */
 	public function on_api_send_after( MailerInterface $mailer, $mailcatcher, ConnectionInterface $connection ): void {
-		$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_SENT, $this->current_email_id );
-		$email                  = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		$this->handled_by_mailcatcher = true;
+		$this->current_email_id       = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_SENT, $this->current_email_id );
+		$email                        = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
 
 		if ( $email ) {
 			$msg_id = $mailer->get_message_id();
@@ -148,6 +173,7 @@ class Logs {
 				( new Attachments() )->save_for_email( $email->id, $mailcatcher->getAttachments() );
 			}
 		}
+		$this->current_email_id = 0;
 	}
 
 	/**
@@ -158,7 +184,8 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Connection.
 	 */
 	public function on_send_failed( string $error, $mailcatcher, ConnectionInterface $connection ): void {
-		$email = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
+		$this->handled_by_mailcatcher = true;
+		$email                        = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
 		if ( ! $email ) {
 			$this->current_email_id = $this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_UNSENT );
 			$email                  = $this->current_email_id > 0 ? self::get_email( $this->current_email_id ) : null;
@@ -168,6 +195,7 @@ class Logs {
 			$email->error_text = $error;
 			$email->save();
 		}
+		$this->current_email_id = 0;
 	}
 
 	/**
@@ -177,10 +205,136 @@ class Logs {
 	 * @param ConnectionInterface            $connection  Connection.
 	 */
 	public function on_send_blocked( $mailcatcher, ConnectionInterface $connection ): void {
+		$this->handled_by_mailcatcher = true;
+		$this->current_email_id       = 0;
 		if ( ! Options::init()->get( 'logs', 'log_blocked_emails', true ) ) {
 			return;
 		}
 		$this->persist_from_phpmailer( $mailcatcher, $connection, Email::STATUS_BLOCKED );
+	}
+
+	/**
+	 * Mark enqueued send as handled by Core SMTP so `wp_mail_succeeded` does not log prematurely.
+	 *
+	 * @param mixed               $mailcatcher MailCatcher instance.
+	 * @param ConnectionInterface $connection  Connection.
+	 */
+	public function on_send_enqueued( $mailcatcher, ConnectionInterface $connection ): void {
+		$this->handled_by_mailcatcher = true;
+	}
+
+	/**
+	 * Reset per-call MailCatcher guard and cache raw `wp_mail()` arguments.
+	 *
+	 * @param array<string, mixed> $args `wp_mail` args.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function on_wp_mail_reset( array $args ): array {
+		$this->handled_by_mailcatcher = false;
+		$this->last_wp_mail_args      = $args;
+		return $args;
+	}
+
+	/**
+	 * Fallback logger for `wp_mail_succeeded` when an external mailer bypassed `MailCatcher`.
+	 *
+	 * @param array<string, mixed> $mail_data WordPress mail data array.
+	 */
+	public function on_wp_mail_succeeded( array $mail_data ): void {
+		if ( $this->handled_by_mailcatcher ) {
+			$this->handled_by_mailcatcher = false;
+			return;
+		}
+		$this->persist_from_wp_mail_data( $mail_data, Email::STATUS_SENT );
+	}
+
+	/**
+	 * Fallback logger for `wp_mail_failed` when an external mailer bypassed `MailCatcher`.
+	 *
+	 * @param \WP_Error $error WordPress mail failure object.
+	 */
+	public function on_wp_mail_failed( \WP_Error $error ): void {
+		if ( $this->handled_by_mailcatcher ) {
+			$this->handled_by_mailcatcher = false;
+			return;
+		}
+		$mail_data = method_exists( $error, 'get_error_data' ) ? $error->get_error_data() : [];
+		$this->persist_from_wp_mail_data(
+			is_array( $mail_data ) ? $mail_data : [],
+			Email::STATUS_UNSENT,
+			$error->get_error_message()
+		);
+	}
+
+	/**
+	 * Save an external `wp_mail()` call that did not flow through `MailCatcher`.
+	 *
+	 * @param array<string, mixed> $mail_data  Mail data from `wp_mail_succeeded`/`wp_mail_failed`.
+	 * @param int                  $status     Log status constant.
+	 * @param string               $error_text Optional failure text.
+	 *
+	 * @return int Log ID.
+	 */
+	public function persist_from_wp_mail_data( array $mail_data, int $status, string $error_text = '' ): int {
+		if ( ! self::is_enabled() ) {
+			return 0;
+		}
+		$merged = array_merge( $this->last_wp_mail_args, $mail_data );
+		$parsed = new \CoreSMTP\WPMailArgs( $merged );
+		$email  = new Email();
+
+		$initiator             = core_smtp()->get_wp_mail_initiator();
+		$email->subject        = $parsed->get_subject();
+		$email->status         = $status;
+		$email->mailer         = 'wp-mail-external';
+		$email->connection_id  = 'external';
+		$email->attachments    = count( $parsed->get_attachments() );
+		$email->error_text     = $error_text;
+		$email->initiator_name = $initiator->get_name();
+		$email->initiator_file = '' !== $initiator->get_file() ? $initiator->get_file() . ':' . $initiator->get_line() : '';
+
+		$extract_addrs = static function ( string $header_val ): array {
+			if ( '' === trim( $header_val ) ) {
+				return [];
+			}
+			return preg_match_all( '/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/i', $header_val, $m )
+				? array_values( array_unique( array_map( 'strtolower', $m[0] ) ) )
+				: [];
+		};
+
+		$from_parts    = $parsed->get_from();
+		$to_addrs      = [];
+		foreach ( $parsed->get_to() as $raw_to ) {
+			$matched  = $extract_addrs( $raw_to );
+			$to_addrs = array_merge( $to_addrs, ! empty( $matched ) ? $matched : [ trim( $raw_to ) ] );
+		}
+		$email->people = [
+			'from' => $from_parts['email'] ?: \CoreSMTP\Helpers\WP::get_default_email(),
+			'to'   => array_values( array_unique( array_filter( $to_addrs ) ) ),
+			'cc'   => $extract_addrs( $parsed->get_header( 'cc' ) ),
+			'bcc'  => $extract_addrs( $parsed->get_header( 'bcc' ) ),
+		];
+
+		$header_lines = [];
+		foreach ( $parsed->get_headers() as $h_name => $h_val ) {
+			$header_lines[] = $h_name . ': ' . $h_val;
+		}
+		$email->headers = $header_lines;
+
+		$message = $parsed->get_message();
+		if ( Options::init()->get( 'logs', 'log_email_content', true ) && '' !== $message ) {
+			$ctype = strtolower( $parsed->get_header( 'content-type' ) );
+			if ( false !== strpos( $ctype, 'text/html' ) || preg_match( '/<[a-z][\s\S]*>/i', $message ) ) {
+				$email->content_html  = $message;
+				$email->content_plain = trim( wp_strip_all_tags( $message ) );
+			} else {
+				$email->content_plain = $message;
+			}
+		}
+
+		$this->last_wp_mail_args = [];
+		return $email->save();
 	}
 
 	public function on_backup_before( int $primary_log_id ): void {
@@ -493,6 +647,128 @@ class Logs {
 	}
 
 	/**
+	 * Normalize preview/print HTML by resolving inline plugin logo CIDs and stripping open-tracking pixels.
+	 *
+	 * @param string $html Raw logged HTML body.
+	 *
+	 * @return string
+	 */
+	public static function prepare_preview_html( string $html ): string {
+		if ( '' === $html ) {
+			return '';
+		}
+		$html_out = str_replace(
+			'src="cid:core-smtp-logo"',
+			'src="' . esc_url( CORE_SMTP_PLUGIN_URL . 'assets/images/core-smtp-logo.png' ) . '"',
+			$html
+		);
+		// Prevent WP Admin log previews/prints from triggering open-tracking pixel hits.
+		return (string) preg_replace( '/<img\b[^>]*core-smtp\/v1\/e\/[^>]*>/i', '', $html_out );
+	}
+
+	/**
+	 * Sanitize logged HTML email content for safe inline standalone Print View rendering.
+	 *
+	 * Strips scripts, embedded frames/objects, inline event handlers, and unsafe URI schemes
+	 * while preserving safe email table layout and inline/CSS styles.
+	 *
+	 * @param string $html Raw logged HTML body.
+	 *
+	 * @return string
+	 */
+	public static function sanitize_print_html( string $html ): string {
+		$prepared = self::prepare_preview_html( $html );
+		if ( '' === trim( $prepared ) ) {
+			return '';
+		}
+
+		if ( ! class_exists( '\\DOMDocument' ) ) {
+			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $prepared ) : $prepared;
+		}
+
+		$prev = libxml_use_internal_errors( true );
+		$doc  = new \DOMDocument( '1.0', 'UTF-8' );
+		$wrapped = false === stripos( ltrim( $prepared ), '<html' )
+			? '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $prepared . '</body></html>'
+			: preg_replace( '/<head(\b[^>]*)>/i', '<head$1><meta charset="utf-8">', $prepared, 1 );
+
+		$loaded = $doc->loadHTML( '<?xml encoding="utf-8" ?>' . (string) $wrapped, LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING );
+		if ( ! $loaded ) {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $prev );
+			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $prepared ) : $prepared;
+		}
+
+		// Preserve safe <style> blocks from email <head> before stripping metadata tags.
+		$styles = [];
+		$head   = $doc->getElementsByTagName( 'head' )->item( 0 );
+		if ( $head instanceof \DOMElement ) {
+			foreach ( $head->getElementsByTagName( 'style' ) as $style_node ) {
+				$css = (string) $style_node->textContent;
+				$css = (string) preg_replace( '/@import\b[^;]*;|expression\s*\(|javascript\s*:|behavior\s*:/i', '', $css );
+				// Scope global body/html selectors cleanly to the print canvas container.
+				$css = (string) preg_replace( '/(?<![a-z0-9_-])(html|body)(?=\s*[,{])/i', '.core-smtp-print-body', $css );
+				if ( '' !== trim( $css ) ) {
+					$styles[] = '<style>' . $css . '</style>';
+				}
+			}
+		}
+
+		$remove_tags = [ 'script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'base', 'form', 'meta', 'link', 'noscript' ];
+		foreach ( $remove_tags as $tag ) {
+			$nodes = $doc->getElementsByTagName( $tag );
+			for ( $i = $nodes->length - 1; $i >= 0; $i-- ) {
+				$node = $nodes->item( $i );
+				if ( $node && $node->parentNode ) {
+					$node->parentNode->removeChild( $node );
+				}
+			}
+		}
+
+		$all = $doc->getElementsByTagName( '*' );
+		for ( $i = $all->length - 1; $i >= 0; $i-- ) {
+			$el = $all->item( $i );
+			if ( ! ( $el instanceof \DOMElement ) || ! $el->hasAttributes() ) {
+				continue;
+			}
+			$to_remove = [];
+			foreach ( $el->attributes as $attr ) {
+				$name = strtolower( $attr->name );
+				$val  = trim( (string) $attr->value );
+				if ( 0 === strpos( $name, 'on' ) || 'srcdoc' === $name ) {
+					$to_remove[] = $attr->name;
+					continue;
+				}
+				if ( in_array( $name, [ 'href', 'src', 'action', 'formaction', 'poster', 'background' ], true ) ) {
+					$normalized = preg_replace( '/[\x00-\x20]+/', '', strtolower( $val ) ) ?? '';
+					if ( 0 === strpos( $normalized, 'javascript:' ) || 0 === strpos( $normalized, 'vbscript:' ) || 0 === strpos( $normalized, 'data:text/html' ) ) {
+						$to_remove[] = $attr->name;
+					}
+				}
+				if ( 'style' === $name && preg_match( '/expression\s*\(|javascript\s*:|@import|behavior\s*:/i', $val ) ) {
+					$to_remove[] = $attr->name;
+				}
+			}
+			foreach ( $to_remove as $attr_name ) {
+				$el->removeAttribute( $attr_name );
+			}
+		}
+
+		$body_el = $doc->getElementsByTagName( 'body' )->item( 0 );
+		$inner   = '';
+		if ( $body_el instanceof \DOMElement ) {
+			foreach ( $body_el->childNodes as $child ) {
+				$inner .= $doc->saveHTML( $child );
+			}
+		}
+
+		libxml_clear_errors();
+		libxml_use_internal_errors( $prev );
+
+		return implode( "\n", $styles ) . $inner;
+	}
+
+	/**
 	 * Output CSP-sandboxed email body preview for iframe rendering.
 	 *
 	 * @param Email $email Email entity.
@@ -501,12 +777,13 @@ class Logs {
 		header( "Content-Security-Policy: script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self';" );
 		header( 'Content-Type: text/html; charset=utf-8' );
 		if ( '' !== $email->content_html ) {
-			if ( false === stripos( ltrim( $email->content_html ), '<!doctype' ) ) {
+			$html_out = self::prepare_preview_html( $email->content_html );
+			if ( false === stripos( ltrim( $html_out ), '<!doctype' ) ) {
 				echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>';
-				echo $email->content_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo $html_out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				echo '</body></html>';
 			} else {
-				echo $email->content_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo $html_out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}
 		} else {
 			echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff;"><pre style="font-family:sans-serif;white-space:pre-wrap;padding:16px;margin:0;">' . esc_html( $email->content_plain ) . '</pre></body></html>';

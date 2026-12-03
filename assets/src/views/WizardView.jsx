@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ArrowRight, ArrowLeft, Sparkles, Send, X } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Field, Toggle } from '../components/UI';
 import MailerLogo from '../components/MailerLogo';
 
@@ -66,6 +66,7 @@ export default function WizardView({ bootstrap, onNavigate, notify, refreshBoots
 			});
 			setResult(res);
 			notify('Core SMTP configured successfully!', res.preflight?.ok ? 'success' : 'warning');
+			notifyLogsUpdated();
 			await refreshBootstrap();
 		} catch (e) {
 			notify(e.message, 'error');

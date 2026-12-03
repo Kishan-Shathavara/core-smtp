@@ -9,6 +9,7 @@ namespace CoreSMTP\Logs\Tracking;
 
 use CoreSMTP\Helpers\Crypto;
 use CoreSMTP\Helpers\Helpers;
+use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Logs;
 use CoreSMTP\Options;
 
@@ -70,7 +71,9 @@ class Tracking {
 	 * @param \PHPMailer\PHPMailer\PHPMailer $mailcatcher MailCatcher instance.
 	 */
 	public function inject_tracking_code( $mailcatcher ): void {
-		if ( ! Logs::is_enabled() || 'text/html' !== $mailcatcher->ContentType ) {
+		$ctype = strtolower( trim( strtok( (string) $mailcatcher->ContentType, ';' ) ?: '' ) );
+		$is_html_mime = in_array( $ctype, [ 'text/html', 'multipart/alternative', 'multipart/related' ], true );
+		if ( ! Logs::is_enabled() || ! $is_html_mime || '' === trim( (string) $mailcatcher->Body ) ) {
 			return;
 		}
 
@@ -104,7 +107,7 @@ class Tracking {
 					'event_type'   => self::EVENT_OPEN,
 				]
 			);
-			$pixel_tag = '<img src="' . esc_url( $pixel_url ) . '" alt="" width="1" height="1" style="display:none;width:1px;height:1px;" />';
+			$pixel_tag = '<img src="' . esc_url( $pixel_url ) . '" alt="" width="1" height="1" border="0" style="width:1px;height:1px;border:0;margin:0;padding:0;opacity:0;overflow:hidden;" />';
 			if ( false !== stripos( $body, '</body>' ) ) {
 				$body = str_ireplace( '</body>', $pixel_tag . '</body>', $body );
 			} else {
@@ -321,7 +324,18 @@ class Tracking {
 			],
 			[ '%d', '%s', '%s', '%d' ]
 		);
-		return (int) $wpdb->insert_id;
+		$inserted_id = (int) $wpdb->insert_id;
+
+		// Opening or clicking a tracked email proves delivery; promote Sent/Awaiting logs to Delivered.
+		if ( $inserted_id > 0 && in_array( $event_type, [ self::EVENT_OPEN, self::EVENT_CLICK ], true ) ) {
+			$email = Logs::get_email( $email_log_id );
+			if ( $email && in_array( $email->status, [ Email::STATUS_SENT, Email::STATUS_WAITING ], true ) ) {
+				$email->status = Email::STATUS_DELIVERED;
+				$email->save();
+			}
+		}
+
+		return $inserted_id;
 	}
 
 	/**

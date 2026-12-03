@@ -153,6 +153,7 @@ class MailCatcher extends \PHPMailer\PHPMailer\PHPMailer implements MailCatcherI
 		if ( ! $is_test && apply_filters( 'core_smtp_mailcatcher_send_enqueue_email', false, $this, $connection ) ) {
 			$queue = $core->get_queue();
 			if ( $queue && $queue->enqueue_email( $this, $connection ) ) {
+				do_action( 'core_smtp_mailcatcher_send_enqueued', $this, $connection );
 				$connections->reset_mail_connection();
 				return true;
 			}

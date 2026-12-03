@@ -384,6 +384,10 @@ class RestController {
 		$ses_identities  = [];
 
 		foreach ( Options::MAILERS as $slug ) {
+			if ( 'mail' === $slug ) {
+				$masked_provider['mail'] = [];
+				continue;
+			}
 			$grp  = $conn_opts->get_group( $slug );
 			$sens = Options::ENCRYPTED_FIELDS[ $slug ] ?? [];
 			foreach ( $grp as $k => $v ) {
@@ -443,6 +447,43 @@ class RestController {
 			'rate_limit'        => $global->get_group( 'rate_limit' ),
 			'debug_events'      => $global->get_group( 'debug_events' ),
 			'connections'       => $this->serialize_connections(),
+			'capture_status'    => $this->build_capture_status(),
+		];
+	}
+
+	/**
+	 * Inspect external `wp_mail()` and raw PHP `mail()` logging readiness.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function build_capture_status(): array {
+		$sendmail_path = (string) ini_get( 'sendmail_path' );
+		$mail_log      = (string) ini_get( 'mail.log' );
+		$relay_active  = false !== stripos( $sendmail_path, 'core-smtp-sendmail.php' );
+
+		$php_bin = defined( 'PHP_BINDIR' )
+			? rtrim( str_replace( '\\', '/', (string) PHP_BINDIR ), '/' ) . ( 'Windows' === PHP_OS_FAMILY ? '/php.exe' : '/php' )
+			: 'php';
+		$script  = str_replace( '\\', '/', CORE_SMTP_PLUGIN_DIR ) . 'bin/core-smtp-sendmail.php';
+		$host    = WP::get_site_domain();
+
+		if ( $relay_active ) {
+			$suggested = $sendmail_path;
+		} else {
+			$suggested = $php_bin . ' ' . $script . ( '' !== $host ? ' --host ' . $host : '' );
+			if ( '' !== trim( $sendmail_path ) ) {
+				$b64        = rtrim( strtr( base64_encode( trim( $sendmail_path ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+				$suggested .= ' --relay-b64 ' . $b64;
+			}
+		}
+
+		return [
+			'wp_mail_fallback_active' => Logs::is_enabled(),
+			'raw_relay_active'        => $relay_active,
+			'sendmail_path'           => $sendmail_path,
+			'mail_log'                => $mail_log,
+			'php_ini'                 => (string) ( php_ini_loaded_file() ?: '' ),
+			'suggested_sendmail_path' => 'sendmail_path = "' . $suggested . '"',
 		];
 	}
 
@@ -477,7 +518,8 @@ class RestController {
 		if ( ! empty( $body['providers'] ) && is_array( $body['providers'] ) ) {
 			foreach ( $body['providers'] as $slug => $fields ) {
 				$slug = sanitize_key( (string) $slug );
-				if ( ! in_array( $slug, Options::MAILERS, true ) || ! is_array( $fields ) ) {
+				// Never let the empty "mail" provider schema overwrite $conn_update['mail'] (sender & active mailer group).
+				if ( 'mail' === $slug || ! in_array( $slug, Options::MAILERS, true ) || ! is_array( $fields ) ) {
 					continue;
 				}
 				$clean = [];
@@ -675,6 +717,11 @@ class RestController {
 				'per_page'    => $per_page,
 				'total_pages' => max( 1, (int) ceil( $res['total'] / $per_page ) ),
 				'items'       => $items,
+				'site_domain' => WP::get_site_domain(),
+				'tracking'    => [
+					'open'  => (bool) Options::init()->get( 'logs', 'open_email_tracking', false ),
+					'click' => (bool) Options::init()->get( 'logs', 'click_link_tracking', false ),
+				],
 			],
 			200
 		);
@@ -704,7 +751,7 @@ class RestController {
 			( new Attachments() )->get_for_email( $email->id )
 		);
 		$summary['preview_url'] = html_entity_decode( wp_nonce_url( admin_url( 'admin.php?page=core-smtp-logs&mode=preview&email_id=' . $email->id ), 'core_smtp_log_preview_' . $email->id ) );
-		$summary['print_url']   = admin_url( 'admin.php?page=core-smtp-logs&mode=print&email_id=' . $email->id );
+		$summary['print_url']   = html_entity_decode( wp_nonce_url( admin_url( 'admin.php?page=core-smtp-logs&mode=print&email_id=' . $email->id ), 'core_smtp_log_print_' . $email->id ) );
 		$summary['export_eml']  = html_entity_decode( wp_nonce_url( admin_url( 'admin.php?page=core-smtp-tools&tab=export&core_smtp_export_single=' . $email->id . '&format=eml' ), 'core_smtp_export_single_' . $email->id ) );
 		$summary['export_csv']  = html_entity_decode( wp_nonce_url( admin_url( 'admin.php?page=core-smtp-tools&tab=export&core_smtp_export_single=' . $email->id . '&format=csv' ), 'core_smtp_export_single_' . $email->id ) );
 
@@ -788,14 +835,12 @@ class RestController {
 		$conn   = core_smtp()->get_connections_manager()->get_connection( $conn_id, true );
 		$tester = ( new TestEmail() )->with_connection( $conn )->as_html( $is_html );
 		$ok     = $tester->send( $to );
-		$from   = (string) $conn->get_options()->get( 'mail', 'from_email', '' );
-		$dns    = '' !== $from ? ( new DomainChecker() )->check( $from ) : null;
 
 		return new \WP_REST_Response(
 			[
-				'ok'        => $ok,
-				'error'     => $tester->get_last_error(),
-				'dns_check' => $dns,
+				'ok'          => $ok,
+				'error'       => $tester->get_last_error(),
+				'diagnostics' => $tester->get_diagnostics(),
 			],
 			200
 		);

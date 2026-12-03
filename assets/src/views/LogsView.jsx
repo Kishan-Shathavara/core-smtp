@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
 	Search,
 	Trash2,
@@ -13,7 +13,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, notifyLogsUpdated, subscribeLogsUpdated } from '../api';
 import { Card, Button, StatusBadge, ConfirmModal, Checkbox } from '../components/UI';
 import { LogsSkeleton, LogDetailSkeleton } from '../components/Skeletons';
 import MailerLogo from '../components/MailerLogo';
@@ -35,34 +35,94 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 	const [page, setPage] = useState(1);
 	const [data, setData] = useState({ items: [], total: 0, total_pages: 1 });
 	const [loading, setLoading] = useState(true);
+	const [refreshing, setRefreshing] = useState(false);
+	const [autoRefresh, setAutoRefresh] = useState(true);
+	const [lastUpdated, setLastUpdated] = useState(null);
 	const [selected, setSelected] = useState([]);
 	const [detail, setDetail] = useState(null);
 	const [detailLoading, setDetailLoading] = useState(false);
 	const [confirmAction, setConfirmAction] = useState(null);
+	const inFlightRef = useRef(false);
 
-	const loadLogs = useCallback(async () => {
-		setLoading(true);
-		try {
-			const qs = new URLSearchParams({
-				page: String(page),
-				per_page: '20',
-				status,
-				search,
-				date_from: dateFrom,
-				date_to: dateTo,
-			});
-			const res = await apiRequest(`/admin/logs?${qs.toString()}`);
-			setData(res);
-			setSelected([]);
-		} catch (e) {
-			notify(e.message, 'error');
-		} finally {
-			setLoading(false);
-		}
-	}, [page, status, search, dateFrom, dateTo, notify]);
+	const loadLogs = useCallback(
+		async ({ silent = false, manual = false } = {}) => {
+			if (inFlightRef.current && silent && !manual) return;
+			inFlightRef.current = true;
+			if (!silent) {
+				setLoading(true);
+			}
+			if (manual) {
+				setRefreshing(true);
+			}
+			try {
+				const qs = new URLSearchParams({
+					page: String(page),
+					per_page: '20',
+					status,
+					search,
+					date_from: dateFrom,
+					date_to: dateTo,
+				});
+				const res = await apiRequest(`/admin/logs?${qs.toString()}`);
+				setData(res);
+				setLastUpdated(new Date());
+				const visibleIds = new Set((res.items || []).map((i) => i.id));
+				setSelected((prev) => (silent ? prev.filter((id) => visibleIds.has(id)) : []));
+				if (manual && Number(inspectLogId) > 0) {
+					apiRequest(`/admin/logs/${inspectLogId}`)
+						.then((d) => setDetail(d))
+						.catch(() => {});
+				}
+			} catch (e) {
+				if (!silent || manual) {
+					notify(e.message, 'error');
+				}
+			} finally {
+				inFlightRef.current = false;
+				if (!silent) setLoading(false);
+				if (manual) setRefreshing(false);
+			}
+		},
+		[page, status, search, dateFrom, dateTo, inspectLogId, notify]
+	);
 
 	useEffect(() => {
-		loadLogs();
+		loadLogs({ silent: false });
+	}, [loadLogs]);
+
+	useEffect(() => {
+		if (!autoRefresh) return undefined;
+		const tick = () => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			loadLogs({ silent: true });
+		};
+		const timer = setInterval(tick, 5000);
+		return () => clearInterval(timer);
+	}, [autoRefresh, loadLogs]);
+
+	useEffect(() => {
+		const onSync = () => loadLogs({ silent: true });
+		const onVisible = () => {
+			if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+				loadLogs({ silent: true });
+			}
+		};
+		const unsub = subscribeLogsUpdated(onSync);
+		if (typeof document !== 'undefined') {
+			document.addEventListener('visibilitychange', onVisible);
+		}
+		if (typeof window !== 'undefined') {
+			window.addEventListener('focus', onSync);
+		}
+		return () => {
+			unsub();
+			if (typeof document !== 'undefined') {
+				document.removeEventListener('visibilitychange', onVisible);
+			}
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('focus', onSync);
+			}
+		};
 	}, [loadLogs]);
 
 	useEffect(() => {
@@ -104,7 +164,8 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 				action === 'resend' ? 'Selected emails queued/resent.' : 'Email logs deleted.',
 				'success'
 			);
-			loadLogs();
+			await loadLogs({ silent: true });
+			notifyLogsUpdated();
 		} catch (e) {
 			notify(e.message, 'error');
 		}
@@ -114,6 +175,8 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 		try {
 			const res = await apiRequest(`/admin/logs/${id}/resend`, { method: 'POST', body: {} });
 			notify(res.ok ? 'Email resent successfully.' : 'Failed to resend email.', res.ok ? 'success' : 'error');
+			await loadLogs({ silent: true });
+			notifyLogsUpdated();
 		} catch (e) {
 			notify(e.message, 'error');
 		}
@@ -123,7 +186,7 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 		try {
 			const res = await apiRequest(`/admin/logs/${id}/recheck`, { method: 'POST' });
 			setDetail(res);
-			loadLogs();
+			loadLogs({ silent: true });
 			notify(`Status updated: ${res.status_label}`, 'info');
 		} catch (e) {
 			notify(e.message, 'error');
@@ -136,7 +199,8 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 			await apiRequest(`/admin/logs/${id}`, { method: 'DELETE' });
 			if (inspectLogId === id) setInspectLogId(null);
 			notify('Log entry deleted.', 'success');
-			loadLogs();
+			await loadLogs({ silent: true });
+			notifyLogsUpdated();
 		} catch (e) {
 			notify(e.message, 'error');
 		}
@@ -151,7 +215,34 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 						Inspect headers, bodies, attachments, opens, clicks, and resend failed messages.
 					</p>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onClick={() => setAutoRefresh((v) => !v)}
+						title="Automatically check for new or updated email logs every 5 seconds"
+						className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+							autoRefresh
+								? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100/70'
+								: 'bg-zinc-100 border-zinc-200 text-zinc-600 hover:bg-zinc-200/70'
+						}`}
+					>
+						<span className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'}`} />
+						{autoRefresh ? 'Live Auto-Sync' : 'Auto-Sync Off'}
+					</button>
+					{lastUpdated && (
+						<span className="text-xs text-slate-400 tabular-nums hidden sm:inline">
+							Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+						</span>
+					)}
+					<Button
+						variant="secondary"
+						size="sm"
+						disabled={refreshing}
+						onClick={() => loadLogs({ silent: true, manual: true })}
+					>
+						<RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+						Refresh
+					</Button>
 					<Button
 						variant="danger"
 						size="sm"
@@ -248,6 +339,15 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 					</div>
 				)}
 
+				{data.tracking && !data.tracking.open && !data.tracking.click && (
+					<div className="mt-4 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs text-zinc-700 flex items-center gap-2">
+						<Eye className="w-4 h-4 text-zinc-500 shrink-0" />
+						<span>
+							Open &amp; Click tracking are currently disabled. Enable them under <strong>Settings → Logging &amp; Webhooks</strong> to track engagement on future HTML emails.
+						</span>
+					</div>
+				)}
+
 				<div className="overflow-x-auto -mx-6 mt-4">
 					{loading ? (
 						<LogsSkeleton />
@@ -313,12 +413,24 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 												</span>
 											</td>
 											<td className="py-3 px-3 text-slate-500 text-xs">{row.initiator_name || '—'}</td>
-											<td className="py-3 px-3 text-xs text-slate-600 tabular-nums">
-												<span className="inline-flex items-center gap-1 mr-2">
-													<Eye className="w-3.5 h-3.5 text-slate-400" /> {row.opens}
+											<td className="py-3 px-3 text-xs tabular-nums">
+												<span
+													className={`inline-flex items-center gap-1 mr-2 px-1.5 py-0.5 rounded-md ${
+														Number(row.opens) > 0
+															? 'bg-emerald-50 text-emerald-700 font-semibold'
+															: 'text-zinc-500'
+													}`}
+												>
+													<Eye className="w-3.5 h-3.5" /> {row.opens}
 												</span>
-												<span className="inline-flex items-center gap-1">
-													<MousePointerClick className="w-3.5 h-3.5 text-slate-400" /> {row.clicks}
+												<span
+													className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md ${
+														Number(row.clicks) > 0
+															? 'bg-violet-50 text-violet-700 font-semibold'
+															: 'text-zinc-500'
+													}`}
+												>
+													<MousePointerClick className="w-3.5 h-3.5" /> {row.clicks}
 												</span>
 											</td>
 											<td className="py-3 pr-5 pl-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">
@@ -404,7 +516,7 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 												<RefreshCw className="w-3.5 h-3.5" /> Re-check
 											</Button>
 										)}
-										<Button size="sm" variant="secondary" href={detail.print_url} target="_blank" rel="noreferrer">
+										<Button size="sm" variant="secondary" href={detail.print_url} target="_blank">
 											<Printer className="w-3.5 h-3.5" /> Print
 										</Button>
 										<Button size="sm" variant="secondary" href={detail.export_eml}>

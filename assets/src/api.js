@@ -49,3 +49,71 @@ export async function apiRequest(path, { method = 'GET', body = null } = {}) {
 
 	return data;
 }
+
+const LOGS_CHANNEL_NAME = 'core-smtp-logs';
+const LOGS_EVENT_NAME = 'core-smtp:logs-updated';
+const LOGS_STORAGE_KEY = 'core_smtp_logs_ping';
+
+/**
+ * Notify any mounted or cross-tab Email Log views that email log records changed.
+ */
+export function notifyLogsUpdated() {
+	if (typeof window === 'undefined') return;
+	try {
+		window.dispatchEvent(new CustomEvent(LOGS_EVENT_NAME));
+	} catch {
+		// Ignore CustomEvent failures.
+	}
+	try {
+		if (typeof BroadcastChannel !== 'undefined') {
+			const bc = new BroadcastChannel(LOGS_CHANNEL_NAME);
+			bc.postMessage({ ts: Date.now() });
+			bc.close();
+		}
+	} catch {
+		// Ignore BroadcastChannel unavailability.
+	}
+	try {
+		window.localStorage?.setItem(LOGS_STORAGE_KEY, String(Date.now()));
+	} catch {
+		// Ignore storage restrictions.
+	}
+}
+
+/**
+ * Subscribe to same-tab and cross-tab email log update notifications.
+ *
+ * @param {Function} onUpdate Callback invoked when logs update.
+ * @returns {Function} Unsubscribe cleanup callback.
+ */
+export function subscribeLogsUpdated(onUpdate) {
+	if (typeof window === 'undefined' || typeof onUpdate !== 'function') {
+		return () => {};
+	}
+	const onCustom = () => onUpdate();
+	const onStorage = (e) => {
+		if (e.key === LOGS_STORAGE_KEY) onUpdate();
+	};
+	window.addEventListener(LOGS_EVENT_NAME, onCustom);
+	window.addEventListener('storage', onStorage);
+
+	let bc = null;
+	try {
+		if (typeof BroadcastChannel !== 'undefined') {
+			bc = new BroadcastChannel(LOGS_CHANNEL_NAME);
+			bc.onmessage = () => onUpdate();
+		}
+	} catch {
+		bc = null;
+	}
+
+	return () => {
+		window.removeEventListener(LOGS_EVENT_NAME, onCustom);
+		window.removeEventListener('storage', onStorage);
+		try {
+			bc?.close();
+		} catch {
+			// Ignore close errors.
+		}
+	};
+}

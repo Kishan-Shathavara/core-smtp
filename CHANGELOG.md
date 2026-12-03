@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Post-v5.0 Enhancements
 
 ### Added
+- **Standalone Email Log Print View & Auto-Sync Refresh Controls** (`Phase 18`, [`LogsPage.php`](src/Admin/LogsPage.php), [`Logs.php`](src/Logs/Logs.php), [`RestController.php`](src/Admin/RestController.php), [`LogsView.jsx`](assets/src/views/LogsView.jsx)):
+  - Dispatched `mode=print` early on `admin_init` with `core_smtp_log_print_{id}` nonce verification so the print document no longer renders inside WordPress Admin chrome.
+  - Replaced the clipped fixed `500px` `<iframe>` with DOMDocument-sanitized full-height print HTML (`Logs::sanitize_print_html()`), structured summary metadata grid, `@media print` styling, **Include Technical Headers** toggle, **Print** button, and **Close** button (`window.close()` with return-URL fallback and `Escape` key support).
+  - Added silent 5-second **Live Auto-Sync**, cross-tab `BroadcastChannel`/`CustomEvent` updates, and a manual **Refresh** button in **Email Log**.
 - **Draggable & Resizable Dashboard Widgets** ([`DashboardView.jsx`](assets/src/views/DashboardView.jsx), [`RestController.php`](src/Admin/RestController.php), [`UI.jsx`](assets/src/components/UI.jsx)):
   - Converted all 7 Dashboard sections (`metrics`, `delivery_volume`, `domain_status`, `recent_activity`, `connections`, `queue_status`, `top_sources`) into a 12-column interactive grid (`[data-widget-drag-handle]` and `[data-widget-resize-handle]`).
   - Added pointer and keyboard drag-to-reorder plus corner resize (`3`–`12` columns wide, `180px`–`900px` height, double-click corner to reset height) with a live dimension indicator and responsive KPI layout inside `metrics`.

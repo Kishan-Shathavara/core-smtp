@@ -17,7 +17,7 @@ import {
 	Send,
 	ShieldCheck,
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Toggle, Field, ConfirmModal } from '../components/UI';
 import { SettingsSkeleton } from '../components/Skeletons';
 import MailerLogo from '../components/MailerLogo';
@@ -191,6 +191,7 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 			} else {
 				notify(res.message || 'Test alert delivery failed.', 'error');
 			}
+			notifyLogsUpdated();
 		} catch (e) {
 			notify(e.message || 'Failed to run test alerts.', 'error');
 		} finally {
@@ -314,7 +315,7 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 											<button
 												key={p.slug}
 												type="button"
-												onClick={() => setSettings({ ...settings, mail: { ...settings.mail, mailer: p.slug } })}
+												onClick={() => setSettings((prev) => ({ ...prev, mail: { ...(prev?.mail || {}), mailer: p.slug } }))}
 												className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
 													active
 														? 'border-violet-600 bg-violet-50/80 ring-2 ring-violet-600/20'
@@ -353,16 +354,16 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 											const val = settings.providers?.[currentMailer]?.[key] ?? schema.default ?? '';
 											const locked = Boolean(settings.const_locked?.[`${currentMailer}.${key}`]);
 											const updateField = (nextVal) =>
-												setSettings({
-													...settings,
+												setSettings((prev) => ({
+													...prev,
 													providers: {
-														...settings.providers,
+														...(prev?.providers || {}),
 														[currentMailer]: {
-															...(settings.providers?.[currentMailer] || {}),
+															...(prev?.providers?.[currentMailer] || {}),
 															[key]: nextVal,
 														},
 													},
-												});
+												}));
 
 											if (schema.type === 'toggle') {
 												return (
@@ -652,6 +653,15 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								label="Click Link Tracking"
 								description="Wrap HTML links with HMAC-signed tracking redirects."
 							/>
+							{(settings.logs?.open_email_tracking || settings.logs?.click_link_tracking) &&
+								/(^localhost$|^127\.|\.(?:test|local|localhost|example|invalid)$)/i.test(bootstrap?.site_domain || '') && (
+									<div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900">
+										<AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+										<span>
+											This site uses a local domain (<strong>{bootstrap?.site_domain}</strong>). External email inboxes (Gmail, Outlook, Yahoo) cannot reach local tracking URLs—tracking events will only record when opened on this machine or on a public site domain.
+										</span>
+									</div>
+								)}
 							<Field label="Log Retention Period">
 								<select
 									value={Number(settings.logs?.log_retention_period || 0)}
@@ -670,6 +680,61 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								<div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
 									<p className="font-semibold text-slate-700 m-0 mb-1">Webhook Callback URL ({currentProviderObj.title})</p>
 									<code className="break-all text-slate-900">{currentProviderObj.webhook_url}</code>
+								</div>
+							)}
+							{settings.capture_status && (
+								<div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<p className="text-xs font-semibold text-slate-800 m-0">Universal Mail Capture Coverage</p>
+										<div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+											<span
+												className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${
+													settings.capture_status.wp_mail_fallback_active
+														? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+														: 'bg-zinc-100 text-zinc-600 border-zinc-200'
+												}`}
+											>
+												<CheckCircle2 className="w-3 h-3" />
+												wp_mail() Fallback: {settings.capture_status.wp_mail_fallback_active ? 'Active' : 'Logging Off'}
+											</span>
+											<span
+												className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${
+													settings.capture_status.raw_relay_active
+														? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+														: 'bg-amber-50 text-amber-800 border-amber-200'
+												}`}
+											>
+												{settings.capture_status.raw_relay_active ? (
+													<CheckCircle2 className="w-3 h-3" />
+												) : (
+													<AlertTriangle className="w-3 h-3" />
+												)}
+												Raw PHP mail() Relay: {settings.capture_status.raw_relay_active ? 'Active' : 'Not Configured'}
+											</span>
+										</div>
+									</div>
+									<p className="text-xs text-slate-600 m-0 leading-relaxed">
+										WordPress <code>wp_mail()</code> calls (including external mailer plugins) are logged automatically. To also capture direct PHP <code>mail()</code> calls sent outside WordPress, set this in{' '}
+										<code>{settings.capture_status.php_ini || 'php.ini'}</code>:
+									</p>
+									{settings.capture_status.suggested_sendmail_path && (
+										<div className="flex items-start gap-2">
+											<code className="flex-1 p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-800 break-all">
+												{settings.capture_status.suggested_sendmail_path}
+											</code>
+											<Button
+												type="button"
+												size="sm"
+												variant="secondary"
+												onClick={() => {
+													navigator.clipboard?.writeText(settings.capture_status.suggested_sendmail_path);
+													notify('php.ini directive copied.', 'success');
+												}}
+											>
+												<Copy className="w-3.5 h-3.5" /> Copy
+											</Button>
+										</div>
+									)}
 								</div>
 							)}
 						</div>
