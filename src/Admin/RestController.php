@@ -560,9 +560,14 @@ class RestController {
 			];
 		}
 		if ( isset( $body['debug_events'] ) && is_array( $body['debug_events'] ) ) {
+			$cur_dbg = $global->get_group( 'debug_events' );
 			$global_update['debug_events'] = [
-				'email_debug'      => ! empty( $body['debug_events']['email_debug'] ),
-				'retention_period' => absint( $body['debug_events']['retention_period'] ?? 0 ),
+				'email_debug'      => array_key_exists( 'email_debug', $body['debug_events'] )
+					? ! empty( $body['debug_events']['email_debug'] )
+					: ! empty( $cur_dbg['email_debug'] ),
+				'retention_period' => array_key_exists( 'retention_period', $body['debug_events'] )
+					? absint( $body['debug_events']['retention_period'] )
+					: absint( $cur_dbg['retention_period'] ?? 2592000 ),
 			];
 		}
 
@@ -986,7 +991,7 @@ class RestController {
 		return $update;
 	}
 
-	public function send_test_alerts( \WP_REST_Request $request = null ): \WP_REST_Response {
+	public function send_test_alerts( ?\WP_REST_Request $request = null ): \WP_REST_Response {
 		$body = $request ? ( $request->get_json_params() ?: [] ) : [];
 		if ( isset( $body['alerts'] ) && is_array( $body['alerts'] ) ) {
 			$global = Options::init();

@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Post-v5.0 Enhancements
 
 ### Added
+- **Codebase Hardening, PHP 8.4/8.5 Parity, Multisite Menus & i18n Catalog** (`Phase 20`, [`Webhooks.php`](src/Logs/Webhooks/Webhooks.php), [`RestController.php`](src/Admin/RestController.php), [`Multisite.php`](src/Multisite/Multisite.php), [`ToolsView.jsx`](assets/src/views/ToolsView.jsx), [`core-smtp.pot`](languages/core-smtp.pot), [`readme.txt`](readme.txt)):
+  - Enforced fail-closed HMAC-derived site webhook token validation (`?token=` / `X-Core-SMTP-Webhook-Token`) across all 11 inbound webhook providers alongside Mailgun HMAC-SHA256 verification.
+  - Resolved PHP 8.4/8.5 implicit nullable parameter deprecation in `RestController::send_test_alerts( ?\WP_REST_Request $request = null )`.
+  - Added partial-update retention preservation for `debug_events` and a **Retention Period** selector inside **Tools → Debug Events** + Copy Webhook URL button in **Settings → Logging & Webhooks**.
+  - Added full Network Admin submenus (**Dashboard**, **Settings**, **Email Log**, **Email Reports**, **Tools**, **Documentation**) in `Multisite::register_network_menu()`.
+  - Generated gettext translation template [`languages/core-smtp.pot`](languages/core-smtp.pot) (355 extracted PHP strings) and standard WordPress [`readme.txt`](readme.txt).
 - **Built-In Documentation Hub & Screenshot Guide** (`Phase 19`, [`DocsView.jsx`](assets/src/views/DocsView.jsx), [`Shell.jsx`](assets/src/components/Shell.jsx), [`App.jsx`](assets/src/App.jsx), [`Area.php`](src/Admin/Area.php), [`RestController.php`](src/Admin/RestController.php)):
   - Added the **Documentation** submenu (`admin.php?page=core-smtp-docs`) and 6-section sidebar workspace (**Overview & Dashboard**, **Mailers & Routing**, **Logs, Tracking & Print**, **Alerts, Limits & Controls**, **Tools, DNS & Reports**, **Constants, CLI & API**).
   - Bundled 9 anonymized, optimized `1280x800` AVIF screenshots (`assets/images/docs/*.avif`, `326.8 KB` total, `example.com` demo data) with annotated step callouts, click-to-zoom Lightbox (`Esc`/Close), live cross-section search, complete 19-mailer & settings tables, copyable `wp-config.php` constants & WP-CLI snippets, and direct SPA quick-jump buttons.

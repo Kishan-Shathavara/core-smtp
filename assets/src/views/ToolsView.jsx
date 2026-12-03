@@ -106,6 +106,7 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 	const [debugEvents, setDebugEvents] = useState([]);
 	const [debugLoading, setDebugLoading] = useState(false);
 	const [emailDebugEnabled, setEmailDebugEnabled] = useState(false);
+	const [debugRetention, setDebugRetention] = useState(2592000);
 	const [queueState, setQueueState] = useState({ enabled: false, pending: 0 });
 	const [queueLoading, setQueueLoading] = useState(false);
 	const [confirmClearDebug, setConfirmClearDebug] = useState(false);
@@ -119,6 +120,7 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 			]);
 			setDebugEvents(ev.items || []);
 			setEmailDebugEnabled(Boolean(st.debug_events?.email_debug));
+			setDebugRetention(Number(st.debug_events?.retention_period ?? 2592000));
 		} catch (e) {
 			notify(e.message, 'error');
 		} finally {
@@ -241,9 +243,23 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 		try {
 			await apiRequest('/admin/settings', {
 				method: 'POST',
-				body: { debug_events: { email_debug: val, retention_period: 2592000 } },
+				body: { debug_events: { email_debug: val } },
 			});
 			notify('Debug settings updated.', 'success');
+		} catch (err) {
+			notify(err.message, 'error');
+		}
+	};
+
+	const saveDebugRetention = async (seconds) => {
+		const next = Number(seconds);
+		setDebugRetention(next);
+		try {
+			await apiRequest('/admin/settings', {
+				method: 'POST',
+				body: { debug_events: { retention_period: next } },
+			});
+			notify('Debug retention updated.', 'success');
 		} catch (err) {
 			notify(err.message, 'error');
 		}
@@ -607,13 +623,31 @@ export default function ToolsView({ bootstrap, activeSubTab, setActiveSubTab, no
 						</Button>
 					}
 				>
-					<div className="mb-5 pb-4 border-b border-slate-100">
+					<div className="mb-5 pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
 						<Toggle
 							checked={emailDebugEnabled}
 							onChange={saveDebugToggle}
 							label="Debug Email Sending"
 							description="Record verbose backtraces and non-error debug telemetry."
 						/>
+						<div className="flex items-center gap-2">
+							<label htmlFor="core-smtp-debug-retention" className="text-xs font-medium text-slate-600">
+								Retention Period
+							</label>
+							<select
+								id="core-smtp-debug-retention"
+								value={debugRetention}
+								onChange={(e) => saveDebugRetention(e.target.value)}
+								className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+							>
+								<option value={0}>Forever</option>
+								<option value={86400}>1 Day</option>
+								<option value={604800}>1 Week</option>
+								<option value={2592000}>1 Month</option>
+								<option value={15552000}>6 Months</option>
+								<option value={31536000}>1 Year</option>
+							</select>
+						</div>
 					</div>
 
 					<div className="overflow-x-auto -mx-5">

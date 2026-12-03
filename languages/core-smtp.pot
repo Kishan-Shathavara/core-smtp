@@ -1,0 +1,1485 @@
+# Copyright (C) 2026 Core SMTP Contributors
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Core SMTP 5.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/core-smtp/core-smtp/issues\n"
+"POT-Creation-Date: 2026-12-03 06:17+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: core-smtp\n"
+
+#: core-smtp.php:54
+msgid "Core SMTP requires PHP %1$s or higher. Your site is running PHP %2$s."
+msgstr ""
+
+#: core-smtp.php:77
+msgid "Core SMTP requires WordPress %s or higher."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:36
+#: src/Admin/Area.php:46
+#: src/Admin/Area.php:47
+#: src/Admin/SiteHealth.php:74
+#: src/Multisite/Multisite.php:41
+#: src/Multisite/Multisite.php:42
+msgid "Core SMTP"
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:37
+msgid "Email logs, stats, and debug diagnostics for Core SMTP."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:49
+msgid "Get Debug Events"
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:50
+msgid "Retrieve Core SMTP debug and error events."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:80
+msgid "List Email Logs"
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:81
+msgid "List logged emails from Core SMTP."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:108
+msgid "Get Email Log"
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:109
+msgid "Get full details of a single email log entry."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:115
+#: src/Admin/LogsPage.php:56
+#: src/Admin/RestController.php:703
+msgid "Email log not found."
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:136
+msgid "Get Email Stats"
+msgstr ""
+
+#: src/Abilities/AbilityRegistrar.php:137
+msgid "Retrieve aggregate Core SMTP delivery and engagement stats."
+msgstr ""
+
+#: src/Admin/Area.php:55
+#: src/Multisite/Multisite.php:49
+msgid "Dashboard"
+msgstr ""
+
+#: src/Admin/Area.php:56
+#: src/Admin/Area.php:158
+#: src/Multisite/Multisite.php:50
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/Area.php:57
+#: src/Multisite/Multisite.php:51
+msgid "Email Log"
+msgstr ""
+
+#: src/Admin/Area.php:58
+#: src/Multisite/Multisite.php:52
+msgid "Email Reports"
+msgstr ""
+
+#: src/Admin/Area.php:59
+#: src/Multisite/Multisite.php:53
+msgid "Tools"
+msgstr ""
+
+#: src/Admin/Area.php:60
+#: src/Multisite/Multisite.php:54
+msgid "Documentation"
+msgstr ""
+
+#: src/Admin/Area.php:63
+#: src/Admin/TestEmail.php:91
+#: src/Multisite/Multisite.php:55
+msgid "Setup Wizard"
+msgstr ""
+
+#: src/Admin/Area.php:188
+msgid "OAuth authorization succeeded."
+msgstr ""
+
+#: src/Admin/Area.php:188
+msgid "OAuth failed."
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:37
+msgid "Core SMTP — Email Summary"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:48
+msgid "Last 30 Days"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:52
+#: templates/emails/summary-report.php:46
+msgid "Total"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:56
+#: src/Logs/Email.php:152
+msgid "Sent"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:60
+#: src/Logs/Email.php:158
+#: templates/emails/summary-report.php:39
+msgid "Failed"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:64
+msgid "Open Dashboard"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:65
+msgid "View Email Log"
+msgstr ""
+
+#: src/Admin/DomainChecker.php:45
+msgid "Please enter a valid domain name (e.g. example.com) or email address (e.g. user@example.com)."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:101
+msgid "Please enter a domain name (e.g. example.com) or email address (e.g. user@example.com)."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:110
+msgid "Spaces are not allowed. Enter a domain name (e.g. example.com) or email address."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:124
+msgid "Do not enter full URLs (http://, https://, or trailing paths). Enter only the domain name, e.g. %s."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:127
+msgid "URLs and paths are not accepted. Enter only a domain name (e.g. example.com) or email address (e.g. user@example.com)."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:137
+msgid "Please enter a valid email address (e.g. user@example.com) or plain domain name (e.g. example.com)."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:151
+msgid "Please enter a valid domain name with a TLD (e.g. example.com) or email address (e.g. user@example.com)."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:161
+msgid "DKIM selector may only contain letters, numbers, dots, hyphens, and underscores."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:238
+msgid "No MX records found for this domain."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:245
+msgid "MX records found."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:263
+msgid "No SPF (v=spf1) TXT record found. Add an SPF record to authorize your mailer."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:271
+msgid "Multiple SPF records detected; RFC 7208 allows only one SPF TXT record per domain."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:278
+msgid "Valid SPF record detected."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:302
+msgid "No DKIM TXT record detected for common selectors. Configure your mailer DKIM CNAME/TXT records."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:310
+msgid "DKIM key record found."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:328
+msgid "No DMARC (_dmarc) TXT record found. Consider adding p=none or p=quarantine."
+msgstr ""
+
+#: src/Admin/DomainChecker.php:335
+msgid "DMARC policy record found."
+msgstr ""
+
+#: src/Admin/LogsPage.php:94
+msgid "(No Subject)"
+msgstr ""
+
+#: src/Admin/LogsPage.php:104
+msgid "Raw PHP mail()"
+msgstr ""
+
+#: src/Admin/LogsPage.php:106
+msgid "External wp_mail()"
+msgstr ""
+
+#: src/Admin/LogsPage.php:115
+msgid "(No email body stored)"
+msgstr ""
+
+#: src/Admin/LogsPage.php:133
+msgid "Core SMTP Log"
+msgstr ""
+
+#: src/Admin/LogsPage.php:341
+msgid "Print Preview · Log #%d"
+msgstr ""
+
+#: src/Admin/LogsPage.php:346
+msgid "Include Technical Headers"
+msgstr ""
+
+#: src/Admin/LogsPage.php:349
+msgid "Print"
+msgstr ""
+
+#: src/Admin/LogsPage.php:352
+msgid "Close"
+msgstr ""
+
+#: src/Admin/LogsPage.php:360
+msgid "Email Log #%d"
+msgstr ""
+
+#: src/Admin/LogsPage.php:367
+msgid "From:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:368
+msgid "Date:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:369
+msgid "To:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:370
+msgid "Mailer:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:372
+msgid "Cc:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:375
+msgid "Bcc:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:377
+msgid "Source:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:377
+#: src/Helpers/WP.php:256
+#: src/WPMailInitiator.php:154
+msgid "Unknown"
+msgstr ""
+
+#: src/Admin/LogsPage.php:378
+msgid "Tracking:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:378
+msgid "%1$d opens · %2$d clicks"
+msgstr ""
+
+#: src/Admin/LogsPage.php:383
+msgid "Delivery Error:"
+msgstr ""
+
+#: src/Admin/LogsPage.php:388
+msgid "Message Content"
+msgstr ""
+
+#: src/Admin/LogsPage.php:394
+msgid "Attachments (%d)"
+msgstr ""
+
+#: src/Admin/LogsPage.php:404
+msgid "Technical Headers"
+msgstr ""
+
+#: src/Admin/LogsPage.php:405
+msgid "(none)"
+msgstr ""
+
+#: src/Admin/RestController.php:336
+msgid "Local or non-public hostnames cannot be verified via public DNS."
+msgstr ""
+
+#: src/Admin/RestController.php:593
+msgid "Secondary Connection"
+msgstr ""
+
+#: src/Admin/RestController.php:867
+msgid "Export failed."
+msgstr ""
+
+#: src/Admin/RestController.php:1007
+#: src/Alerts/Alerts.php:482
+msgid "Core SMTP Test Alert"
+msgstr ""
+
+#: src/Admin/RestController.php:1009
+msgid "Simulated test alert triggered from Core SMTP."
+msgstr ""
+
+#: src/Admin/RestController.php:1019
+msgid "No alert channels are enabled. Toggle on at least one channel and configure it before testing."
+msgstr ""
+
+#: src/Admin/RestController.php:1051
+msgid "Test alert delivered to %d enabled channel."
+msgid_plural "Test alerts delivered to all %d enabled channels."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/RestController.php:1057
+msgid "%1$d channel(s) succeeded, %2$d failed. Review details below."
+msgstr ""
+
+#: src/Admin/RestController.php:1064
+msgid "Test alert failed on %d enabled channel. Review details below."
+msgid_plural "Test alerts failed on all %d enabled channels. Review details below."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/SetupWizard.php:74
+msgid "Setup saved and test email sent successfully!"
+msgstr ""
+
+#: src/Admin/SetupWizard.php:76
+msgid "Setup saved, but test email failed: "
+msgstr ""
+
+#: src/Admin/SiteHealth.php:30
+msgid "Core SMTP Mailer Configuration"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:34
+msgid "Core SMTP Database Tables"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:47
+msgid "Core SMTP mailer is configured"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:47
+msgid "Core SMTP mailer needs configuration"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:50
+msgid "Active mailer: %s"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:51
+msgid "Configure Core SMTP"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:61
+msgid "Core SMTP database tables exist"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:61
+msgid "Core SMTP database tables are missing"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:65
+msgid "All Core SMTP custom database tables are present."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:66
+msgid "Missing tables: %s"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:76
+msgid "Version"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:77
+msgid "Primary Mailer"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:78
+msgid "Email Logging"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:79
+msgid "Queue Enabled"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:80
+msgid "Missing DB Tables"
+msgstr ""
+
+#: src/Admin/TestEmail.php:74
+msgid "Invalid recipient email address."
+msgstr ""
+
+#: src/Admin/TestEmail.php:82
+msgid "WordPress Site"
+msgstr ""
+
+#: src/Admin/TestEmail.php:92
+msgid "Tools → Test Email"
+msgstr ""
+
+#: src/Admin/TestEmail.php:96
+msgid "Core SMTP: HTML Test Email to %s"
+msgstr ""
+
+#: src/Admin/TestEmail.php:97
+msgid "Core SMTP: Test Email to %s"
+msgstr ""
+
+#: src/Admin/TestEmail.php:306
+#: templates/emails/test-email.php:34
+msgid "Core SMTP Test Email"
+msgstr ""
+
+#: src/Admin/TestEmail.php:307
+#: templates/emails/test-email.php:97
+msgid "Congrats! Your test email was sent successfully."
+msgstr ""
+
+#: src/Alerts/Alerts.php:204
+msgid "No valid alert recipient email addresses."
+msgstr ""
+
+#: src/Alerts/Alerts.php:209
+msgid "Skipped recursive alert email dispatch."
+msgstr ""
+
+#: src/Alerts/Alerts.php:256
+msgid "WordPress wp_mail() failed to send the alert email."
+msgstr ""
+
+#: src/Alerts/Alerts.php:263
+msgid "Selected alert email connection was not found."
+msgstr ""
+
+#: src/Alerts/Alerts.php:283
+msgid "PHP mail() is unavailable on this server. Select a configured Connection for Direct Email Alert or configure an SMTP/API mailer."
+msgstr ""
+
+#: src/Alerts/Alerts.php:366
+msgid "Webhook URL is empty."
+msgstr ""
+
+#: src/Alerts/Alerts.php:370
+msgid "Blocked webhook URL."
+msgstr ""
+
+#: src/Alerts/Alerts.php:389
+msgid "Webhook HTTP %d error."
+msgstr ""
+
+#: src/Alerts/Alerts.php:400
+msgid "Twilio SMS configuration incomplete."
+msgstr ""
+
+#: src/Alerts/Alerts.php:433
+msgid "WhatsApp Cloud API configuration incomplete."
+msgstr ""
+
+#: src/Alerts/Alerts.php:476
+#: src/Logs/Export/Handler.php:308
+#: src/Logs/Export/Handler.php:368
+#: src/Logs/Importers/Importers.php:286
+#: src/Logs/Importers/Importers.php:298
+msgid "Permission denied."
+msgstr ""
+
+#: src/Alerts/Alerts.php:484
+msgid "This is a simulated test alert from Core SMTP."
+msgstr ""
+
+#: src/Conflicts.php:136
+msgid "<strong>Core SMTP Conflict Detected:</strong> The following mail/SMTP plugins are active and may conflict with Core SMTP: %s. Please deactivate them for reliable email delivery."
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:62
+#: src/Logs/Export/Handler.php:46
+#: templates/emails/summary-report.php:46
+msgid "Subject"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:63
+msgid "Message"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:64
+msgid "From Email"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:65
+msgid "From Name"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:66
+msgid "To Email"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:67
+#: src/Logs/Export/Handler.php:49
+msgid "CC"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:68
+#: src/Logs/Export/Handler.php:50
+msgid "BCC"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:69
+msgid "Reply-To"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:70
+msgid "Header Name"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:71
+msgid "Header Value"
+msgstr ""
+
+#: src/Connections/ConditionalLogic.php:72
+msgid "Initiator (Plugin / Theme / Core)"
+msgstr ""
+
+#: src/Connections/PrimaryConnection.php:37
+#: templates/emails/test-email.php:21
+msgid "Primary"
+msgstr ""
+
+#: src/Control/Control.php:29
+msgid "Comments"
+msgstr ""
+
+#: src/Control/Control.php:31
+msgid "Awaiting Moderation (notify moderator)"
+msgstr ""
+
+#: src/Control/Control.php:32
+msgid "Published (notify post author)"
+msgstr ""
+
+#: src/Control/Control.php:36
+msgid "Change of Admin Email"
+msgstr ""
+
+#: src/Control/Control.php:38
+msgid "Site Admin Email Change Attempt"
+msgstr ""
+
+#: src/Control/Control.php:39
+msgid "Site Admin Email Changed"
+msgstr ""
+
+#: src/Control/Control.php:40
+msgid "Network Admin Email Change Attempt (Multisite)"
+msgstr ""
+
+#: src/Control/Control.php:41
+msgid "Network Admin Email Changed (Multisite)"
+msgstr ""
+
+#: src/Control/Control.php:45
+msgid "Change of User Email or Password"
+msgstr ""
+
+#: src/Control/Control.php:47
+msgid "Reset Password Request"
+msgstr ""
+
+#: src/Control/Control.php:48
+msgid "Password Reset Notice (to Admin)"
+msgstr ""
+
+#: src/Control/Control.php:49
+msgid "Password Changed (to User)"
+msgstr ""
+
+#: src/Control/Control.php:50
+msgid "Email Change Request (to User)"
+msgstr ""
+
+#: src/Control/Control.php:51
+msgid "Email Changed (to User)"
+msgstr ""
+
+#: src/Control/Control.php:55
+msgid "Personal Data Requests"
+msgstr ""
+
+#: src/Control/Control.php:57
+msgid "User Confirmed Export / Erasure Request"
+msgstr ""
+
+#: src/Control/Control.php:58
+msgid "Personal Data Erased Confirmation"
+msgstr ""
+
+#: src/Control/Control.php:59
+msgid "Admin Sent Personal Data Export Link"
+msgstr ""
+
+#: src/Control/Control.php:63
+msgid "Automatic Updates"
+msgstr ""
+
+#: src/Control/Control.php:65
+msgid "Plugin Update Status"
+msgstr ""
+
+#: src/Control/Control.php:66
+msgid "Theme Update Status"
+msgstr ""
+
+#: src/Control/Control.php:67
+msgid "WordPress Core Update Status"
+msgstr ""
+
+#: src/Control/Control.php:68
+msgid "Full Update Debug Log"
+msgstr ""
+
+#: src/Control/Control.php:72
+msgid "New User"
+msgstr ""
+
+#: src/Control/Control.php:74
+msgid "Created (Admin Notification)"
+msgstr ""
+
+#: src/Control/Control.php:75
+msgid "Created (User Notification)"
+msgstr ""
+
+#: src/Control/Control.php:76
+msgid "Invited to Site (Multisite)"
+msgstr ""
+
+#: src/Control/Control.php:77
+msgid "Created on Network (Multisite Admin)"
+msgstr ""
+
+#: src/Control/Control.php:78
+msgid "Added / Activated on Network (Multisite User)"
+msgstr ""
+
+#: src/Control/Control.php:82
+msgid "New Site (Multisite)"
+msgstr ""
+
+#: src/Control/Control.php:85
+msgid "User Registered New Site"
+msgstr ""
+
+#: src/Control/Control.php:86
+msgid "Site Created / Activated (Network Admin)"
+msgstr ""
+
+#: src/Control/Control.php:87
+msgid "Site Created / Activated (Site Admin)"
+msgstr ""
+
+#: src/DebugEvents/Event.php:78
+msgid "Debug"
+msgstr ""
+
+#: src/DebugEvents/Event.php:79
+msgid "Error"
+msgstr ""
+
+#: src/Helpers/Helpers.php:100
+msgid "Invalid webhook URL."
+msgstr ""
+
+#: src/Helpers/Helpers.php:105
+msgid "Only HTTP and HTTPS webhook URLs are supported."
+msgstr ""
+
+#: src/Helpers/Helpers.php:109
+msgid "Only ports 80 and 443 are permitted for this webhook."
+msgstr ""
+
+#: src/Helpers/Helpers.php:143
+msgid "Link-local IP addresses (169.254.0.0/16, fe80::/10) are blocked."
+msgstr ""
+
+#: src/Helpers/Helpers.php:146
+msgid "Private or reserved IP addresses are blocked."
+msgstr ""
+
+#: src/Logs/DeliveryVerification/DeliveryVerification.php:98
+msgid "Delivery failed / hard bounced."
+msgstr ""
+
+#: src/Logs/DeliveryVerification/DeliveryVerification.php:120
+msgid "Delivery verification timed out."
+msgstr ""
+
+#: src/Logs/Email.php:150
+msgid "Delivered"
+msgstr ""
+
+#: src/Logs/Email.php:154
+msgid "Awaiting Confirmation"
+msgstr ""
+
+#: src/Logs/Email.php:156
+msgid "Blocked"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:44
+msgid "Log ID"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:45
+msgid "Status"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:47
+msgid "From"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:48
+msgid "To"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:51
+msgid "Date Sent (UTC)"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:52
+msgid "Mailer"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:53
+msgid "Source"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:54
+msgid "Attachments Count"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:55
+msgid "Opens"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:56
+msgid "Clicks"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:57
+msgid "Error Details"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:58
+msgid "Headers"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:59
+msgid "Plain Text Body"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:60
+msgid "HTML Body"
+msgstr ""
+
+#: src/Logs/Export/Handler.php:146
+msgid "No matching email logs found to export."
+msgstr ""
+
+#: src/Logs/Export/Handler.php:168
+msgid "PHP ZipArchive extension is required for multi-email EML export."
+msgstr ""
+
+#: src/Logs/Export/Handler.php:173
+msgid "Failed creating EML archive."
+msgstr ""
+
+#: src/Logs/Export/Handler.php:198
+msgid "Failed creating XLSX export (ZipArchive required)."
+msgstr ""
+
+#: src/Logs/Export/Handler.php:212
+msgid "Unable to write CSV export file."
+msgstr ""
+
+#: src/Logs/Export/Handler.php:389
+msgid "Export file expired or not found."
+msgstr ""
+
+#: src/Logs/Importers/Importers.php:290
+msgid "Settings imported successfully."
+msgstr ""
+
+#: src/Logs/Importers/Importers.php:292
+msgid "Could not import settings from selected plugin."
+msgstr ""
+
+#: src/Logs/Logs.php:262
+msgid "Email blocked or failed inside pre_wp_mail filter."
+msgstr ""
+
+#: src/MailCatcher.php:180
+msgid "Unknown email sending error."
+msgstr ""
+
+#: src/MailCatcher.php:187
+msgid "Mailer \"%1$s\" failed to send email: %2$s"
+msgstr ""
+
+#: src/MailCatcher.php:274
+msgid "Failed to send to recipient(s): %s"
+msgstr ""
+
+#: src/MailCatcher.php:306
+msgid "Selected mailer implementation could not be loaded."
+msgstr ""
+
+#: src/Multisite/Multisite.php:69
+msgid "Core SMTP settings are managed network-wide by the Network Administrator."
+msgstr ""
+
+#: src/Providers/AmazonSES/Mailer.php:30
+msgid "Amazon SES credentials are incomplete."
+msgstr ""
+
+#: src/Providers/AmazonSES/Mailer.php:70
+msgid "Amazon SES HTTP %d error."
+msgstr ""
+
+#: src/Providers/AmazonSES/Options.php:20
+msgid "Amazon SES"
+msgstr ""
+
+#: src/Providers/AmazonSES/Options.php:21
+msgid "Send high-deliverability emails directly via Amazon SES v2 API using pure PHP AWS SigV4 signing."
+msgstr ""
+
+#: src/Providers/AmazonSES/Options.php:26
+msgid "Access Key ID"
+msgstr ""
+
+#: src/Providers/AmazonSES/Options.php:27
+msgid "Secret Access Key"
+msgstr ""
+
+#: src/Providers/AmazonSES/Options.php:28
+#: src/Providers/Mailgun/Options.php:38
+#: src/Providers/SparkPost/Options.php:27
+msgid "Region"
+msgstr ""
+
+#: src/Providers/Brevo/Mailer.php:114
+msgid "Brevo HTTP %d error."
+msgstr ""
+
+#: src/Providers/Brevo/Options.php:20
+msgid "Brevo"
+msgstr ""
+
+#: src/Providers/Brevo/Options.php:21
+msgid "Send transactional emails using the Brevo (formerly Sendinblue) v3 SMTP API."
+msgstr ""
+
+#: src/Providers/Brevo/Options.php:27
+#: src/Providers/ElasticEmail/Options.php:26
+#: src/Providers/Mailjet/Options.php:26
+#: src/Providers/Mandrill/Options.php:26
+#: src/Providers/Resend/Options.php:26
+#: src/Providers/SMTP2GO/Options.php:26
+#: src/Providers/SMTPcom/Options.php:27
+#: src/Providers/Sendgrid/Options.php:26
+#: src/Providers/Sendlayer/Options.php:27
+#: src/Providers/SparkPost/Options.php:26
+msgid "API Key"
+msgstr ""
+
+#: src/Providers/Brevo/Options.php:28
+#: src/Providers/Sendgrid/Options.php:27
+msgid "Sending Domain (optional)"
+msgstr ""
+
+#: src/Providers/ElasticEmail/Mailer.php:109
+msgid "Elastic Email HTTP %d error."
+msgstr ""
+
+#: src/Providers/ElasticEmail/Options.php:20
+msgid "Elastic Email"
+msgstr ""
+
+#: src/Providers/ElasticEmail/Options.php:21
+msgid "Send transactional emails via Elastic Email v4 REST API."
+msgstr ""
+
+#: src/Providers/Gmail/Auth.php:81
+msgid "OAuth token exchange failed."
+msgstr ""
+
+#: src/Providers/Gmail/Mailer.php:31
+msgid "Gmail is not authorized. Please connect your Google account."
+msgstr ""
+
+#: src/Providers/Gmail/Mailer.php:56
+msgid "Gmail HTTP %d error."
+msgstr ""
+
+#: src/Providers/Gmail/Options.php:21
+msgid "Google / Gmail"
+msgstr ""
+
+#: src/Providers/Gmail/Options.php:22
+msgid "Send emails via Gmail REST API using direct Google OAuth 2.0 credentials (no third-party proxy)."
+msgstr ""
+
+#: src/Providers/Gmail/Options.php:27
+#: src/Providers/Zoho/Options.php:28
+msgid "Client ID"
+msgstr ""
+
+#: src/Providers/Gmail/Options.php:28
+#: src/Providers/Outlook/Options.php:28
+#: src/Providers/Zoho/Options.php:29
+msgid "Client Secret"
+msgstr ""
+
+#: src/Providers/Mail/Options.php:21
+msgid "Default (none)"
+msgstr ""
+
+#: src/Providers/Mail/Options.php:22
+msgid "Uses the default PHP mail() function. Not recommended for production deliverability."
+msgstr ""
+
+#: src/Providers/MailerAbstract.php:159
+msgid "Mailer configuration is incomplete."
+msgstr ""
+
+#: src/Providers/MailerAbstract.php:165
+msgid "Mailer endpoint is missing."
+msgstr ""
+
+#: src/Providers/MailerSend/Mailer.php:120
+msgid "MailerSend HTTP %d error."
+msgstr ""
+
+#: src/Providers/MailerSend/Options.php:20
+msgid "MailerSend"
+msgstr ""
+
+#: src/Providers/MailerSend/Options.php:21
+msgid "Send transactional emails via MailerSend v1 API."
+msgstr ""
+
+#: src/Providers/MailerSend/Options.php:26
+msgid "API Token"
+msgstr ""
+
+#: src/Providers/MailerSend/Options.php:27
+msgid "Pro Plan (enable custom headers)"
+msgstr ""
+
+#: src/Providers/Mailgun/Mailer.php:142
+msgid "Mailgun HTTP %d error."
+msgstr ""
+
+#: src/Providers/Mailgun/Options.php:20
+msgid "Mailgun"
+msgstr ""
+
+#: src/Providers/Mailgun/Options.php:21
+msgid "Send transactional emails via Mailgun US or EU HTTP API."
+msgstr ""
+
+#: src/Providers/Mailgun/Options.php:36
+msgid "Private API Key"
+msgstr ""
+
+#: src/Providers/Mailgun/Options.php:37
+msgid "Domain Name"
+msgstr ""
+
+#: src/Providers/Mailgun/Options.php:39
+msgid "Webhook Signing Key (optional)"
+msgstr ""
+
+#: src/Providers/Mailjet/Mailer.php:129
+msgid "Mailjet HTTP %d error."
+msgstr ""
+
+#: src/Providers/Mailjet/Options.php:20
+msgid "Mailjet"
+msgstr ""
+
+#: src/Providers/Mailjet/Options.php:21
+msgid "Send emails via the Mailjet v3.1 Send API."
+msgstr ""
+
+#: src/Providers/Mailjet/Options.php:27
+msgid "Secret Key"
+msgstr ""
+
+#: src/Providers/Mandrill/Mailer.php:118
+msgid "Mandrill HTTP %d error."
+msgstr ""
+
+#: src/Providers/Mandrill/Options.php:20
+msgid "Mandrill"
+msgstr ""
+
+#: src/Providers/Mandrill/Options.php:21
+msgid "Send emails via Mailchimp Transactional (Mandrill) API."
+msgstr ""
+
+#: src/Providers/Outlook/Auth.php:81
+msgid "Microsoft OAuth failed."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:128
+msgid "Microsoft 365 / Outlook is not connected."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:134
+msgid "Microsoft 365 access token is missing or expired."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:174
+msgid "Failed to create Graph draft message."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:181
+msgid "Missing draft message ID from Microsoft Graph."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:207
+msgid "Failed to upload attachment to Graph draft."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:233
+msgid "Failed to open Graph attachment upload session."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:254
+msgid "Failed uploading attachment chunk to Graph."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:282
+msgid "Microsoft Graph send HTTP %d error."
+msgstr ""
+
+#: src/Providers/Outlook/Mailer.php:293
+msgid "Microsoft Graph HTTP %d error."
+msgstr ""
+
+#: src/Providers/Outlook/Options.php:21
+msgid "Microsoft 365 / Outlook"
+msgstr ""
+
+#: src/Providers/Outlook/Options.php:22
+msgid "Send emails via Microsoft Graph API using direct Azure AD OAuth 2.0 credentials."
+msgstr ""
+
+#: src/Providers/Outlook/Options.php:27
+msgid "Application (Client) ID"
+msgstr ""
+
+#: src/Providers/Postmark/Mailer.php:123
+msgid "Postmark HTTP %d error."
+msgstr ""
+
+#: src/Providers/Postmark/Options.php:20
+msgid "Postmark"
+msgstr ""
+
+#: src/Providers/Postmark/Options.php:21
+msgid "Fast transactional email delivery using Postmark Server API Tokens and Message Streams."
+msgstr ""
+
+#: src/Providers/Postmark/Options.php:26
+msgid "Server API Token"
+msgstr ""
+
+#: src/Providers/Postmark/Options.php:27
+msgid "Message Stream ID"
+msgstr ""
+
+#: src/Providers/Preflight.php:45
+msgid "Amazon SES SigV4 credentials and region verified."
+msgstr ""
+
+#: src/Providers/Preflight.php:46
+msgid "Amazon SES credential verification failed."
+msgstr ""
+
+#: src/Providers/Preflight.php:58
+msgid "OAuth 2.0 connection is authorized."
+msgstr ""
+
+#: src/Providers/Preflight.php:59
+msgid "OAuth 2.0 authorization has not been completed yet."
+msgstr ""
+
+#: src/Providers/Preflight.php:68
+msgid "Default PHP mail() requires no external credentials."
+msgstr ""
+
+#: src/Providers/Preflight.php:69
+msgid "PHP mail() lacks SMTP authentication and may have lower deliverability."
+msgstr ""
+
+#: src/Providers/Preflight.php:156
+msgid "No preflight probe needed."
+msgstr ""
+
+#: src/Providers/Preflight.php:176
+msgid "API credentials verified successfully."
+msgstr ""
+
+#: src/Providers/Preflight.php:180
+msgid "Mailgun domain not found in selected region (US/EU)."
+msgstr ""
+
+#: src/Providers/Preflight.php:184
+msgid "Credential check failed (HTTP %d)."
+msgstr ""
+
+#: src/Providers/Resend/Mailer.php:113
+msgid "Resend HTTP %d error."
+msgstr ""
+
+#: src/Providers/Resend/Options.php:20
+msgid "Resend"
+msgstr ""
+
+#: src/Providers/Resend/Options.php:21
+msgid "Developer-friendly email delivery via the Resend REST API."
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:20
+msgid "Other SMTP"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:21
+msgid "Send emails via any standard SMTP server (host, port, TLS/SSL encryption, and credentials)."
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:36
+msgid "SMTP Host"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:38
+msgid "Encryption"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:40
+msgid "None"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:40
+msgid "SSL"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:40
+msgid "TLS"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:43
+msgid "SMTP Port"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:44
+msgid "Auto TLS"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:45
+msgid "Authentication"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:46
+msgid "SMTP Username"
+msgstr ""
+
+#: src/Providers/SMTP/Options.php:47
+msgid "SMTP Password"
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:47
+msgid "SMTP host and port are required."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:59
+msgid "Could not connect to %1$s:%2$d (%3$s)."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:62
+msgid "connection failed"
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:67
+msgid "Alternative SMTP ports reachable: %s."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:77
+msgid "SMTP EHLO handshake failed."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:88
+msgid "STARTTLS negotiation failed: %s"
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:94
+msgid "Server did not advertise STARTTLS even though TLS encryption is selected."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:99
+msgid "Authentication failed."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:104
+msgid "SMTP server advertises AUTH, but Authentication is disabled."
+msgstr ""
+
+#: src/Providers/SMTP/Preflight.php:111
+msgid "SMTP connection, TLS, and authentication checks passed."
+msgstr ""
+
+#: src/Providers/SMTP2GO/Mailer.php:120
+msgid "SMTP2GO HTTP %d error."
+msgstr ""
+
+#: src/Providers/SMTP2GO/Options.php:20
+msgid "SMTP2GO"
+msgstr ""
+
+#: src/Providers/SMTP2GO/Options.php:21
+msgid "Send emails reliably through the SMTP2GO v3 API."
+msgstr ""
+
+#: src/Providers/SMTPcom/Mailer.php:133
+msgid "SMTP.com HTTP %d error."
+msgstr ""
+
+#: src/Providers/SMTPcom/Options.php:20
+msgid "SMTP.com"
+msgstr ""
+
+#: src/Providers/SMTPcom/Options.php:21
+msgid "High-volume transactional email delivery via SMTP.com v4 API."
+msgstr ""
+
+#: src/Providers/SMTPcom/Options.php:28
+msgid "Sender Name / Channel"
+msgstr ""
+
+#: src/Providers/Sendgrid/Mailer.php:123
+msgid "SendGrid HTTP %d error."
+msgstr ""
+
+#: src/Providers/Sendgrid/Options.php:20
+msgid "SendGrid"
+msgstr ""
+
+#: src/Providers/Sendgrid/Options.php:21
+msgid "Send emails reliably using the SendGrid v3 Web API."
+msgstr ""
+
+#: src/Providers/Sendlayer/Mailer.php:127
+msgid "SendLayer HTTP %d error."
+msgstr ""
+
+#: src/Providers/Sendlayer/Options.php:20
+msgid "SendLayer"
+msgstr ""
+
+#: src/Providers/Sendlayer/Options.php:21
+msgid "Send emails reliably using the SendLayer HTTP API."
+msgstr ""
+
+#: src/Providers/SparkPost/Mailer.php:145
+msgid "SparkPost HTTP %d error."
+msgstr ""
+
+#: src/Providers/SparkPost/Options.php:20
+msgid "SparkPost"
+msgstr ""
+
+#: src/Providers/SparkPost/Options.php:21
+msgid "Enterprise email delivery via SparkPost US or EU Transmissions API."
+msgstr ""
+
+#: src/Providers/Zoho/Auth.php:92
+msgid "Zoho OAuth failed."
+msgstr ""
+
+#: src/Providers/Zoho/Mailer.php:80
+msgid "Zoho Mail is not authorized."
+msgstr ""
+
+#: src/Providers/Zoho/Mailer.php:87
+msgid "Zoho access token is missing or expired."
+msgstr ""
+
+#: src/Providers/Zoho/Mailer.php:94
+msgid "Zoho account ID is missing. Please reconnect Zoho Mail."
+msgstr ""
+
+#: src/Providers/Zoho/Mailer.php:142
+msgid "Zoho HTTP %d error."
+msgstr ""
+
+#: src/Providers/Zoho/Options.php:21
+msgid "Zoho Mail"
+msgstr ""
+
+#: src/Providers/Zoho/Options.php:22
+msgid "Send emails via Zoho Mail REST API across all 7 Zoho regional data centers."
+msgstr ""
+
+#: src/Providers/Zoho/Options.php:27
+msgid "Region / Domain"
+msgstr ""
+
+#: src/Queue/Queue.php:86
+msgid "Every Minute (Core SMTP)"
+msgstr ""
+
+#: src/Reports/Reports.php:290
+msgid "Your Weekly Core SMTP Summary for %s"
+msgstr ""
+
+#: templates/emails/summary-report.php:19
+msgid "Core SMTP Weekly Summary"
+msgstr ""
+
+#: templates/emails/summary-report.php:23
+msgid "Core SMTP Weekly Email Summary"
+msgstr ""
+
+#: templates/emails/summary-report.php:31
+msgid "Total Emails"
+msgstr ""
+
+#: templates/emails/summary-report.php:35
+msgid "Sent / Delivered"
+msgstr ""
+
+#: templates/emails/summary-report.php:44
+msgid "Top Emails Sent"
+msgstr ""
+
+#: templates/emails/summary-report.php:46
+msgid "Opened"
+msgstr ""
+
+#: templates/emails/summary-report.php:46
+msgid "Clicked"
+msgstr ""
+
+#: templates/emails/test-email.php:21
+msgid "Additional"
+msgstr ""
+
+#: templates/emails/test-email.php:42
+msgid "Test email delivery confirmation from %1$s via Core SMTP (%2$s)."
+msgstr ""
+
+#: templates/emails/test-email.php:65
+msgid "Core SMTP Logo"
+msgstr ""
+
+#: templates/emails/test-email.php:76
+msgid "WordPress SMTP & Transactional Email Engine"
+msgstr ""
+
+#: templates/emails/test-email.php:84
+msgid "Test Verified"
+msgstr ""
+
+#: templates/emails/test-email.php:94
+msgid "HTML Delivery Confirmed"
+msgstr ""
+
+#: templates/emails/test-email.php:100
+msgid "This message confirms your WordPress site can authenticate and deliver formatted HTML emails through Core SMTP with your active mailer settings."
+msgstr ""
+
+#: templates/emails/test-email.php:106
+msgid "Delivery Diagnostics"
+msgstr ""
+
+#: templates/emails/test-email.php:111
+msgid "Website"
+msgstr ""
+
+#: templates/emails/test-email.php:126
+msgid "Connection"
+msgstr ""
+
+#: templates/emails/test-email.php:137
+msgid "Mailer Transport"
+msgstr ""
+
+#: templates/emails/test-email.php:147
+msgid "From Identity"
+msgstr ""
+
+#: templates/emails/test-email.php:156
+msgid "Recipient"
+msgstr ""
+
+#: templates/emails/test-email.php:164
+msgid "Triggered From"
+msgstr ""
+
+#: templates/emails/test-email.php:172
+msgid "Sent At"
+msgstr ""
+
+#: templates/emails/test-email.php:185
+msgid "Click Link Tracking Test"
+msgstr ""
+
+#: templates/emails/test-email.php:188
+msgid "Click either tracked link below to verify Click Link Tracking in your Core SMTP Email Log:"
+msgstr ""
+
+#: templates/emails/test-email.php:195
+msgid "Verify Click Tracking"
+msgstr ""
+
+#: templates/emails/test-email.php:202
+msgid "Open Email Log"
+msgstr ""
+
+#: templates/emails/test-email.php:217
+msgid "Recommended Next Checks"
+msgstr ""
+
+#: templates/emails/test-email.php:219
+msgid "Verify your domain MX, SPF, DKIM, and DMARC records with the Local DNS Domain Checker and configure Failure Alerts or a Backup Connection for uninterrupted delivery."
+msgstr ""
+
+#: templates/emails/test-email.php:223
+msgid "Run Local DNS Domain Check"
+msgstr ""
+
+#: templates/emails/test-email.php:238
+msgid "Sent automatically by Core SMTP v%1$s from %2$s."
+msgstr ""
+

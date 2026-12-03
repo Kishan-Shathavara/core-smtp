@@ -69,7 +69,7 @@ const LOGGING_FEATURES_ROWS = [
 	{ name: 'View Details, Resend & Bulk Actions', location: 'Email Log Table & Drawer', desc: 'Click any email subject to open a side panel showing who sent it, who received it, attachments, any error message, and a safe preview of the email itself. Resend or delete one email—or check multiple boxes to resend/delete in bulk.' },
 	{ name: 'Save Email Attachments', location: 'Settings → Logging & Webhooks', desc: 'Keeps a private copy of sent attachments (such as PDF invoices) in a protected folder without storing duplicate copies of identical files.' },
 	{ name: 'Open & Click Tracking', location: 'Settings → Logging & Webhooks', desc: 'Counts how many times recipients open your HTML emails and click links inside them. When someone opens or clicks, Core SMTP marks the email as Delivered. Note: external inboxes like Gmail cannot report opens if your site runs on a private local address (.test or .local).' },
-	{ name: 'Automatic Delivery & Bounce Updates', location: 'Background Checks & Webhooks', desc: 'For 12 API providers (SendLayer, SMTP.com, Brevo, Mailgun, Postmark, SparkPost, MailerSend, Mailjet, Mandrill, Resend, Elastic Email, SMTP2GO), Core SMTP checks delivery status automatically—and supports instant real-time bounce/delivery notifications (webhooks) for 11 providers.' },
+	{ name: 'Automatic Delivery & Bounce Updates', location: 'Background Checks & Webhooks', desc: 'For 12 API providers (SendLayer, SMTP.com, Brevo, Mailgun, Postmark, SparkPost, MailerSend, Mailjet, Mandrill, Resend, Elastic Email, SMTP2GO), Core SMTP checks delivery status automatically—and supports real-time notifications (webhooks) protected by a site-unique security token or Mailgun signature for 11 providers.' },
 	{ name: 'Auto-Clean Old Logs', location: 'Settings → Logging & Webhooks', desc: 'Set a Log Retention Period (from 1 Day up to 2 Years, or Forever) so old logs clean themselves up automatically and never bloat your database.' },
 ];
 
@@ -97,7 +97,7 @@ const TOOLS_REPORTS_ROWS = [
 	{ name: 'Domain Health Checker (DNS Check)', location: 'Tools → Test Email & DNS', desc: 'Type your website domain (like example.com) to check the 4 domain records email providers look for: MX, SPF, DKIM, and DMARC. Shows clear green passes or simple instructions when a record is missing.' },
 	{ name: 'Download & Export Logs', location: 'Tools → Export Logs', desc: 'Export your email log history as an Excel spreadsheet (.xlsx), CSV file, or a ZIP folder of original .eml email files—filtered by date, status, search keyword, and only the columns you want.' },
 	{ name: 'Switch From Another SMTP Plugin (Importers)', location: 'Tools → Importers', desc: 'Already using WP Mail SMTP, Easy WP SMTP, Post SMTP, SMTP Mailer, Solid Mail, or FluentSMTP? Import your existing email settings in one click—and bring over old logs from WP Mail Logging too.' },
-	{ name: 'Troubleshooting Log (Debug Events)', location: 'Tools → Debug Events', desc: 'Keeps a clear list of every email error and tells you which plugin or theme triggered the email so you can track down broken contact forms or plugins fast.' },
+	{ name: 'Troubleshooting Log (Debug Events)', location: 'Tools → Debug Events', desc: 'Keeps a clear list of every email error, tells you which plugin or theme triggered the email, and lets you configure Debug Retention (1 Day to Forever) cleanly on the same screen.' },
 	{ name: 'Waiting Emails (Queue Monitor)', location: 'Tools → Queue Monitor', desc: 'When Async Queue or Rate Limiting is enabled, check how many emails are waiting in line and click "Process Queue Now" to send them right away.' },
 	{ name: 'Charts & Weekly Digest Preview', location: 'Reports', desc: 'See 7, 30, or 90-day charts of Delivered vs. Failed mail, open/click totals, best-performing subject lines, which WordPress plugin sends the most mail, and preview the Weekly Summary email.' },
 ];
@@ -634,9 +634,9 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 										{ name: 'Microsoft Teams', desc: 'Notify IT or support channels inside MS Teams.' },
 										{ name: 'Twilio SMS', desc: 'Send text messages straight to mobile phones on outages.' },
 										{ name: 'WhatsApp Cloud API', desc: 'Deliver instant WhatsApp Business failure alerts.' },
-										{ name: 'Custom JSON Webhook', desc: 'Connect Zapier, Make, n8n, PagerDuty, or your own endpoint.' },
+										{ name: 'Custom JSON Webhook', desc: 'Connect Zapier, Make, n8n, PagerDuty, or your own endpoint.', full: true },
 									].map((ch) => (
-										<div key={ch.name} className="rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-3">
+										<div key={ch.name} className={`rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-3 ${ch.full ? 'sm:col-span-2' : ''}`}>
 											<div className="flex items-center gap-2 mb-1">
 												<span className="w-2 h-2 rounded-full bg-violet-600 shrink-0" />
 												<span className="text-xs font-semibold text-zinc-900">{ch.name}</span>

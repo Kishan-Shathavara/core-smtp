@@ -7,6 +7,7 @@
 
 namespace CoreSMTP\Logs\Webhooks;
 
+use CoreSMTP\Helpers\Crypto;
 use CoreSMTP\Helpers\Helpers;
 use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Logs;
@@ -83,8 +84,8 @@ class Webhooks {
 			$payload = [];
 		}
 
-		if ( ! $this->validate_signature( $mailer, $payload ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Invalid webhook signature.' ], 406 );
+		if ( ! $this->validate_signature( $mailer, $payload, $request ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Invalid webhook signature or token.' ], 403 );
 		}
 
 		$events = $this->extract_events( $mailer, $payload );
@@ -96,26 +97,58 @@ class Webhooks {
 	}
 
 	/**
-	 * Validate webhook signature where supported (e.g., Mailgun HMAC-SHA256).
+	 * Derive a deterministic site-unique webhook verification token for a mailer.
 	 *
-	 * @param string               $mailer  Mailer slug.
-	 * @param array<string, mixed> $payload Request body.
+	 * @param string $mailer Mailer slug.
+	 *
+	 * @return string 32-character hex token.
+	 */
+	public static function get_webhook_token( string $mailer ): string {
+		return substr(
+			hash_hmac( 'sha256', 'core-smtp-webhook:' . sanitize_key( $mailer ), Crypto::get_secret_key() ),
+			0,
+			32
+		);
+	}
+
+	/**
+	 * Validate webhook signature or shared token across all supported providers.
+	 *
+	 * Fails closed unless Mailgun's HMAC-SHA256 signature matches, the request carries a valid
+	 * Core SMTP webhook token (`?token=...` or `X-Core-SMTP-Webhook-Token`), or a filter overrides it.
+	 *
+	 * @param string                $mailer  Mailer slug.
+	 * @param array<string, mixed>  $payload Request body.
+	 * @param ?\WP_REST_Request     $request Optional REST request object for token/header lookup.
 	 *
 	 * @return bool
 	 */
-	public function validate_signature( string $mailer, array $payload ): bool {
+	public function validate_signature( string $mailer, array $payload, ?\WP_REST_Request $request = null ): bool {
+		$valid = false;
+
 		if ( 'mailgun' === $mailer ) {
 			$signing_key = (string) Options::init()->get( 'mailgun', 'webhook_signing_key', '' );
 			if ( '' !== $signing_key ) {
 				$sig = $payload['signature'] ?? [];
-				if ( empty( $sig['timestamp'] ) || empty( $sig['token'] ) || empty( $sig['signature'] ) ) {
-					return false;
+				if ( ! empty( $sig['timestamp'] ) && ! empty( $sig['token'] ) && ! empty( $sig['signature'] ) ) {
+					$expected = hash_hmac( 'sha256', $sig['timestamp'] . $sig['token'], $signing_key );
+					$valid    = hash_equals( $expected, (string) $sig['signature'] );
 				}
-				$expected = hash_hmac( 'sha256', $sig['timestamp'] . $sig['token'], $signing_key );
-				return hash_equals( $expected, (string) $sig['signature'] );
+				return (bool) apply_filters( 'core_smtp_webhooks_validate_signature', $valid, $mailer, $payload, $request );
 			}
 		}
-		return (bool) apply_filters( 'core_smtp_webhooks_validate_signature', true, $mailer, $payload );
+
+		if ( null !== $request ) {
+			$provided = trim( (string) ( $request->get_param( 'token' ) ?? '' ) );
+			if ( '' === $provided && method_exists( $request, 'get_header' ) ) {
+				$provided = trim( (string) ( $request->get_header( 'X-Core-SMTP-Webhook-Token' ) ?? '' ) );
+			}
+			if ( '' !== $provided ) {
+				$valid = hash_equals( self::get_webhook_token( $mailer ), $provided );
+			}
+		}
+
+		return (bool) apply_filters( 'core_smtp_webhooks_validate_signature', $valid, $mailer, $payload, $request );
 	}
 
 	/**
@@ -327,6 +360,10 @@ class Webhooks {
 	 * @return string
 	 */
 	public static function get_webhook_url( string $mailer ): string {
-		return rest_url( self::REST_NAMESPACE . '/webhooks/' . sanitize_key( $mailer ) );
+		$slug = sanitize_key( $mailer );
+		return add_query_arg(
+			[ 'token' => self::get_webhook_token( $slug ) ],
+			rest_url( self::REST_NAMESPACE . '/webhooks/' . $slug )
+		);
 	}
 }

@@ -63,10 +63,16 @@ class WP_REST_Server { const READABLE = 'GET'; const CREATABLE = 'POST'; }
 class WP_REST_Request {
 	private array $params;
 	private array $json;
-	public function __construct( array $params = [], array $json = [] ) { $this->params = $params; $this->json = $json; }
+	private array $headers;
+	public function __construct( array $params = [], array $json = [], array $headers = [] ) {
+		$this->params  = $params;
+		$this->json    = $json;
+		$this->headers = array_change_key_case( $headers, CASE_LOWER );
+	}
 	public function get_param( string $k ) { return $this->params[ $k ] ?? null; }
 	public function get_json_params(): array { return $this->json; }
 	public function get_body_params(): array { return []; }
+	public function get_header( string $k ): ?string { return $this->headers[ strtolower( $k ) ] ?? null; }
 }
 class WP_REST_Response {
 	public $data;
@@ -1082,6 +1088,39 @@ assert_true(
 	'LogsPage::render_print_html renders standalone printable sheet with Close button, Print button, and zero iframe clipping'
 );
 $GLOBALS['wpdb'] = $origWpdb3;
+
+// 21. Phase 20: Webhook token enforcement, Debug Retention preservation & nullable send_test_alerts.
+$resendToken = CoreSMTP\Logs\Webhooks\Webhooks::get_webhook_token( 'resend' );
+assert_true(
+	false !== strpos( CoreSMTP\Logs\Webhooks\Webhooks::get_webhook_url( 'resend' ), 'token=' . $resendToken )
+	&& false === $wh->validate_signature( 'resend', [ 'type' => 'email.delivered' ], new WP_REST_Request( [], [] ) )
+	&& 403 === $wh->handle_request( new WP_REST_Request( [ 'mailer' => 'resend' ], [ 'type' => 'email.delivered' ] ) )->status
+	&& true === $wh->validate_signature( 'resend', [ 'type' => 'email.delivered' ], new WP_REST_Request( [ 'token' => $resendToken ], [] ) )
+	&& true === $wh->validate_signature( 'resend', [ 'type' => 'email.delivered' ], new WP_REST_Request( [], [], [ 'X-Core-SMTP-Webhook-Token' => $resendToken ] ) ),
+	'Webhooks fail-closed on missing token (HTTP 403) and authenticate valid query/header token'
+);
+
+$rest->save_settings( new WP_REST_Request( [], [ 'debug_events' => [ 'email_debug' => false, 'retention_period' => 604800 ] ] ) );
+$dbgPreserve = $rest->save_settings( new WP_REST_Request( [], [ 'debug_events' => [ 'email_debug' => true ] ] ) );
+assert_true(
+	200 === $dbgPreserve->status
+	&& true === ( $dbgPreserve->data['debug_events']['email_debug'] ?? false )
+	&& 604800 === (int) ( $dbgPreserve->data['debug_events']['retention_period'] ?? 0 ),
+	'RestController::save_settings preserves custom debug_events.retention_period on partial debug toggle update'
+);
+
+$nullAlertTest = $rest->send_test_alerts( null );
+assert_true(
+	200 === $nullAlertTest->status && isset( $nullAlertTest->data['ok'] ),
+	'RestController::send_test_alerts(null) executes cleanly with explicit nullable type'
+);
+
+$menuIcon = CoreSMTP\Admin\Area::get_menu_icon();
+assert_true(
+	false !== strpos( $menuIcon, 'assets/images/core-smtp-logo.svg' )
+	&& file_exists( dirname( __DIR__ ) . '/assets/images/core-smtp-logo.svg' ),
+	'Area::get_menu_icon returns the bundled Core SMTP SVG logo URL cleanly'
+);
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

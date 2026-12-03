@@ -33,10 +33,30 @@ class Area {
 	public function hooks(): void {
 		add_action( 'admin_menu', [ $this, 'register_menus' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+		add_action( 'admin_head', [ $this, 'render_menu_icon_styles' ] );
 		add_action( 'admin_init', [ $this, 'maybe_redirect_to_wizard' ], 1 );
 		add_action( 'admin_init', [ $this, 'handle_actions' ] );
 		add_action( 'admin_init', [ $this->logs_page, 'handle_actions' ] );
 		add_filter( 'plugin_action_links_' . plugin_basename( CORE_SMTP_PLUGIN_FILE ), [ $this, 'plugin_action_links' ] );
+	}
+
+	/**
+	 * Keep the Core SMTP SVG menu icon sized and centered at full opacity across all admin screens.
+	 */
+	public function render_menu_icon_styles(): void {
+		echo '<style>#adminmenu #toplevel_page_core-smtp .wp-menu-image img{width:20px;height:20px;padding:7px 0;opacity:1;display:inline-block;}</style>';
+	}
+
+	/**
+	 * Return the bundled Core SMTP SVG logo URL for WordPress `add_menu_page()`.
+	 *
+	 * Uses a direct `.svg` asset URL instead of `data:image/svg+xml;base64,...` so WordPress
+	 * `svg-painter.js` does not overwrite the gradient fill with a solid monochrome silhouette.
+	 *
+	 * @return string SVG asset URL.
+	 */
+	public static function get_menu_icon(): string {
+		return CORE_SMTP_PLUGIN_URL . 'assets/images/core-smtp-logo.svg';
 	}
 
 	public function register_menus(): void {
@@ -48,7 +68,7 @@ class Area {
 			$cap,
 			self::SLUG,
 			[ $this, 'render_dashboard_page' ],
-			'dashicons-email-alt',
+			self::get_menu_icon(),
 			98
 		);
 
@@ -208,6 +228,10 @@ class Area {
 		$this->render_react_mount();
 	}
 
+	public function render_logs_page(): void {
+		$this->logs_page->render();
+	}
+
 	public function render_reports_page(): void {
 		$this->render_react_mount();
 	}
@@ -218,5 +242,9 @@ class Area {
 
 	public function render_docs_page(): void {
 		$this->render_react_mount();
+	}
+
+	public function render_wizard_page(): void {
+		$this->wizard->render();
 	}
 }

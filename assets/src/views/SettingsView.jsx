@@ -677,9 +677,24 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								</select>
 							</Field>
 							{currentProviderObj?.webhook_url && (
-								<div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-									<p className="font-semibold text-slate-700 m-0 mb-1">Webhook Callback URL ({currentProviderObj.title})</p>
-									<code className="break-all text-slate-900">{currentProviderObj.webhook_url}</code>
+								<div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+									<div className="flex items-center justify-between gap-2">
+										<p className="font-semibold text-slate-700 m-0">Webhook Callback URL ({currentProviderObj.title})</p>
+										<Button
+											size="sm"
+											variant="ghost"
+											onClick={() => {
+												navigator.clipboard?.writeText(currentProviderObj.webhook_url);
+												notify('Secured webhook URL copied.', 'info');
+											}}
+										>
+											<Copy className="w-3.5 h-3.5" /> Copy URL
+										</Button>
+									</div>
+									<code className="block break-all text-slate-900">{currentProviderObj.webhook_url}</code>
+									<p className="text-[11px] text-slate-500 m-0">
+										Includes a unique security token—keep this callback URL private.
+									</p>
 								</div>
 							)}
 						</div>
