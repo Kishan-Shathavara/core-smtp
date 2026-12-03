@@ -460,6 +460,28 @@ class Options {
 	}
 
 	/**
+	 * Delete all configured mailer credentials/OAuth tokens and reset transport to Default (none).
+	 *
+	 * @return bool
+	 */
+	public function reset_mailer(): bool {
+		$existing = $this->get_all_raw( true );
+		foreach ( self::MAILERS as $slug ) {
+			if ( 'mail' === $slug ) {
+				continue;
+			}
+			unset( $existing[ $slug ] );
+		}
+
+		if ( ! isset( $existing['mail'] ) || ! is_array( $existing['mail'] ) ) {
+			$existing['mail'] = [];
+		}
+		$existing['mail']['mailer'] = 'mail';
+
+		return $this->set( $existing, true );
+	}
+
+	/**
 	 * Check if a given mailer slug is active for this options instance.
 	 *
 	 * @param string $slug Mailer slug.

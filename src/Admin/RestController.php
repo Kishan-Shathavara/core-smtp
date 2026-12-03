@@ -81,6 +81,7 @@ class RestController {
 			[ '/admin/dashboard/layout', 'POST', 'save_dashboard_layout' ],
 			[ '/admin/settings', 'GET', 'get_settings' ],
 			[ '/admin/settings', 'POST', 'save_settings' ],
+			[ '/admin/settings/reset-mailer', 'POST', 'reset_mailer' ],
 			[ '/admin/preflight', 'POST', 'run_preflight' ],
 			[ '/admin/connections', 'POST', 'create_connection' ],
 			[ '/admin/connections/(?P<id>[a-zA-Z0-9_\-]+)/promote', 'POST', 'promote_connection' ],
@@ -609,6 +610,31 @@ class RestController {
 
 		$refreshed          = $this->build_settings_payload( $conn_id );
 		$refreshed['saved'] = true;
+		return new \WP_REST_Response( $refreshed, 200 );
+	}
+
+	/**
+	 * Delete all configured mailer credentials and reset transport to Default (none).
+	 */
+	public function reset_mailer( \WP_REST_Request $request ): \WP_REST_Response {
+		$body       = $request->get_json_params() ?: [];
+		$conn_id    = sanitize_key( (string) ( $body['connection_id'] ?? PrimaryConnection::ID ) );
+		$connection = core_smtp()->get_connections_manager()->get_connection( $conn_id, true );
+		$conn_opts  = $connection->get_options();
+
+		if ( $conn_opts->is_const_defined( 'mail', 'mailer' ) ) {
+			return new \WP_REST_Response(
+				[
+					'message' => __( 'The active mailer is locked by the CORE_SMTP_MAILER constant in wp-config.php.', 'core-smtp' ),
+				],
+				400
+			);
+		}
+
+		$conn_opts->reset_mailer();
+
+		$refreshed          = $this->build_settings_payload( $conn_id );
+		$refreshed['reset'] = true;
 		return new \WP_REST_Response( $refreshed, 200 );
 	}
 

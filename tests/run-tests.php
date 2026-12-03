@@ -1307,5 +1307,47 @@ assert_true(
 );
 $GLOBALS['wpdb'] = $origWpdb4;
 
+// Test Options::reset_mailer and RestController::reset_mailer on Primary & Additional connections.
+$opts->set(
+	[
+		'mail'    => [ 'mailer' => 'brevo', 'from_email' => 'keepme@example.com' ],
+		'smtp'    => [ 'host' => 'smtp.example.com', 'port' => 465, 'user' => 'u1', 'pass' => 'secret_pw' ],
+		'brevo'   => [ 'api_key' => 'xkeysib-test-123', 'domain' => 'example.com' ],
+		'gmail'   => [ 'client_id' => 'cid', 'client_secret' => 'csec', 'access_token' => [ 'access_token' => 'tok' ] ],
+		'general' => [ 'theme' => 'dark' ],
+	]
+);
+$resetResp = $rest->reset_mailer( new WP_REST_Request( [], [ 'connection_id' => 'primary' ] ) );
+$rawAfter  = $opts->get_all_raw( true );
+assert_true(
+	200 === $resetResp->status
+	&& true === ( $resetResp->data['reset'] ?? false )
+	&& 'mail' === ( $resetResp->data['mail']['mailer'] ?? '' )
+	&& 'keepme@example.com' === ( $resetResp->data['mail']['from_email'] ?? '' )
+	&& 'dark' === ( $resetResp->data['general']['theme'] ?? '' )
+	&& '' === (string) ( $opts->get( 'smtp', 'host', '' ) )
+	&& '' === (string) ( $opts->get( 'smtp', 'pass', '' ) )
+	&& ! isset( $rawAfter['brevo'] )
+	&& ! isset( $rawAfter['gmail'] ),
+	'RestController::reset_mailer deletes all configured provider credentials & OAuth tokens and sets Default (none)'
+);
+
+$extraConnId = $cm->create_additional_connection(
+	'Extra Mailer Reset',
+	[
+		'mail'   => [ 'mailer' => 'resend', 'from_email' => 'extra@example.com' ],
+		'resend' => [ 'api_key' => 're_secret_extra' ],
+	]
+);
+$extraResetResp = $rest->reset_mailer( new WP_REST_Request( [], [ 'connection_id' => $extraConnId ] ) );
+$extraRawAfter  = $cm->get_connection( $extraConnId, true )->get_options()->get_all_raw( true );
+assert_true(
+	200 === $extraResetResp->status
+	&& 'mail' === ( $extraResetResp->data['mail']['mailer'] ?? '' )
+	&& 'extra@example.com' === ( $extraResetResp->data['mail']['from_email'] ?? '' )
+	&& ! isset( $extraRawAfter['resend'] ),
+	'RestController::reset_mailer resets Additional Connection credentials cleanly while keeping identity'
+);
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

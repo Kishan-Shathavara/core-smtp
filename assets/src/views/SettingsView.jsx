@@ -16,6 +16,7 @@ import {
 	Copy,
 	Send,
 	ShieldCheck,
+	RotateCcw,
 } from 'lucide-react';
 import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Toggle, Field, ConfirmModal } from '../components/UI';
@@ -37,6 +38,7 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 	const [settings, setSettings] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
+	const [resetting, setResetting] = useState(false);
 	const [preflight, setPreflight] = useState(null);
 	const [newConn, setNewConn] = useState({ name: '', mailer: 'smtp', from_email: '' });
 	const [sesInput, setSesInput] = useState('');
@@ -86,6 +88,25 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 			notify(e.message, 'error');
 		} finally {
 			setSaving(false);
+		}
+	};
+
+	const performResetMailer = async () => {
+		setConfirmAction(null);
+		setResetting(true);
+		try {
+			const res = await apiRequest('/admin/settings/reset-mailer', {
+				method: 'POST',
+				body: { connection_id: connectionId },
+			});
+			setSettings(res);
+			setPreflight(null);
+			await refreshBootstrap();
+			notify('All mailer settings deleted and reset to Default (none).', 'success');
+		} catch (e) {
+			notify(e.message || 'Failed to reset mailer configuration.', 'error');
+		} finally {
+			setResetting(false);
 		}
 	};
 
@@ -504,8 +525,26 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 								</div>
 							)}
 
-							<div className="mt-6 flex justify-end">
-								<Button onClick={() => save()} loading={saving}>Save Settings</Button>
+							<div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+								<Button
+									variant="ghost"
+									loading={resetting}
+									disabled={saving || resetting || Boolean(settings.const_locked?.['mail.mailer'])}
+									className="border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+									onClick={() =>
+										setConfirmAction({
+											title: 'Reset Mailer Configuration?',
+											message:
+												'This will permanently delete all configured mailer credentials, API keys, SMTP passwords, and OAuth tokens for this connection and reset the active mailer to Default (none).',
+											confirmLabel: 'Reset Mailer',
+											variant: 'danger',
+											onConfirm: performResetMailer,
+										})
+									}
+								>
+									<RotateCcw className="w-3.5 h-3.5" /> Reset Mailer
+								</Button>
+								<Button onClick={() => save()} loading={saving} disabled={resetting}>Save Settings</Button>
 							</div>
 						</Card>
 					</>
@@ -1028,6 +1067,8 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 				open={Boolean(confirmAction)}
 				title={confirmAction?.title || ''}
 				message={confirmAction?.message || ''}
+				confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+				variant={confirmAction?.variant || 'danger'}
 				onConfirm={confirmAction?.onConfirm}
 				onCancel={() => setConfirmAction(null)}
 			/>

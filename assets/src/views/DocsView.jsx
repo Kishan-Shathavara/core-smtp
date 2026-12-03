@@ -443,7 +443,7 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 									'Set your From Email (example: you@yourdomain.com) and turn Force From Email ON so plugins cannot override it.',
 									'Turn Return Path ON so bounced emails return cleanly to your From address.',
 									'Pick your email provider below and enter your login details or API key.',
-									'Click Verify (top right) to check your connection, then click Save Settings.',
+									'Click Verify (top right) to check your connection, then click Save Settings (or Reset Mailer to wipe credentials and revert to Default (none)).',
 								]}
 								onZoom={setZoomImg}
 							/>
