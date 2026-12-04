@@ -119,7 +119,9 @@ class Mailer extends MailerAbstract {
 
 		foreach ( $this->attachments_list as $att ) {
 			$field = 'inline' === $att['disposition'] ? 'inline' : 'attachment';
-			$name  = str_replace( '"', '', $att['filename'] );
+			// Mailgun maps inline cid:<id> references directly from the multipart filename.
+			$raw_name = ( 'inline' === $field && '' !== $att['cid'] ) ? $att['cid'] : $att['filename'];
+			$name     = str_replace( '"', '', $raw_name );
 			$payload .= "--{$boundary}\r\n";
 			$payload .= "Content-Disposition: form-data; name=\"{$field}\"; filename=\"{$name}\"\r\n";
 			$payload .= "Content-Type: {$att['type']}\r\n\r\n";

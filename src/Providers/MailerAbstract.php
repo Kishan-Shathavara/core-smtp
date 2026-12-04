@@ -166,10 +166,12 @@ abstract class MailerAbstract implements MailerInterface {
 			return false;
 		}
 
+		// Build body before reading headers so transports like Mailgun can set dynamic multipart boundaries.
+		$body = $this->get_request_body();
 		$args = [
 			'timeout'     => (int) apply_filters( 'core_smtp_api_request_timeout', 30 ),
 			'headers'     => $this->headers,
-			'body'        => $this->get_request_body(),
+			'body'        => $body,
 			'user-agent'  => Helpers::get_default_user_agent(),
 			'httpversion' => '1.1',
 		];

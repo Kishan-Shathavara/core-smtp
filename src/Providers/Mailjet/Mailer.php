@@ -18,6 +18,53 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Mailer extends MailerAbstract {
 
+	/**
+	 * Lowercase header names rejected by Mailjet Send API v3.1 inside `Messages[].Headers`.
+	 */
+	const DISALLOWED_HEADERS = [
+		'from',
+		'sender',
+		'subject',
+		'to',
+		'cc',
+		'bcc',
+		'reply-to',
+		'return-path',
+		'delivered-to',
+		'content-type',
+		'mime-version',
+		'content-transfer-encoding',
+		'dkim-signature',
+		'domainkey-status',
+		'received-spf',
+		'authentication-results',
+		'received',
+		'user-agent',
+		'date',
+		'message-id',
+		'list-id',
+		'x-csa-complaints',
+		'x-mailer',
+		'x-mailjet-prio',
+		'x-mailjet-debug',
+		'x-mailjet-trackopen',
+		'x-mailjet-trackclick',
+		'x-mailjet-segmentation',
+		'x-mailjet-campaign',
+		'x-mj-customid',
+		'x-mj-eventpayload',
+		'x-mj-vars',
+		'x-mj-templateerrordeliver',
+		'x-mj-templateerrorreporting',
+		'x-mj-templatelanguage',
+		'x-mj-templateid',
+		'x-mj-workflowid',
+		'x-mj-mid',
+		'x-mj-errormessage',
+		'x-mj-statisticscontactslistid',
+		'x-feedback-id',
+	];
+
 	private array $message = [];
 
 	public function __construct( MailCatcherInterface $phpmailer, ConnectionInterface $connection ) {
@@ -73,15 +120,25 @@ class Mailer extends MailerAbstract {
 			if ( ! empty( $content['text'] ) ) {
 				$this->message['TextPart'] = (string) $content['text'];
 			}
-			$this->message['HTMLPart'] = (string) ( $content['html'] ?? '' );
+			if ( ! empty( $content['html'] ) ) {
+				$this->message['HTMLPart'] = (string) $content['html'];
+			}
 		} else {
 			$this->message['TextPart'] = (string) $content;
 		}
 	}
 
 	protected function set_custom_headers( array $headers ): void {
-		if ( ! empty( $headers ) ) {
-			$this->message['Headers'] = $headers;
+		$filtered = [];
+		foreach ( $headers as $name => $val ) {
+			$lower = strtolower( trim( (string) $name ) );
+			if ( '' === $lower || in_array( $lower, self::DISALLOWED_HEADERS, true ) ) {
+				continue;
+			}
+			$filtered[ $name ] = $val;
+		}
+		if ( ! empty( $filtered ) ) {
+			$this->message['Headers'] = $filtered;
 		}
 	}
 

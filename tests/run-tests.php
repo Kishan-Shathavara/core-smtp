@@ -463,6 +463,27 @@ foreach ( $apiMailerFixtures as $slug => [ $cfg, $hostSub, $statusCode, $respBod
 		$authHeader = $GLOBALS['cs_http_calls'][0]['args']['headers']['Authorization'] ?? '';
 		assert_true( 0 === strpos( $authHeader, 'AWS4-HMAC-SHA256 Credential=AKIA1/' ), 'Amazon SES signs request with pure PHP AWS SigV4' );
 	}
+	if ( 'mailgun' === $slug ) {
+		$mgCt   = $GLOBALS['cs_http_calls'][0]['args']['headers']['Content-Type'] ?? '';
+		$mgBody = (string) ( $GLOBALS['cs_http_calls'][0]['args']['body'] ?? '' );
+		assert_true(
+			0 === strpos( $mgCt, 'multipart/form-data; boundary=' ) && false !== strpos( $mgBody, 'filename="hello.txt"' ),
+			'Mailgun sends multipart/form-data Content-Type header alongside multipart attachment body'
+		);
+	}
+	if ( 'mailjet' === $slug ) {
+		$pm->addCustomHeader( 'X-Mailer-Type', 'CoreSMTP/Admin/Test' );
+		$pm->addCustomHeader( 'Return-Path', 'bounce@example.com' );
+		$GLOBALS['cs_http_calls'] = [];
+		$mjMailer                 = $conn->get_mailer( $pm );
+		$mjOk                     = $mjMailer && $mjMailer->send();
+		$mjPayload                = json_decode( (string) ( $GLOBALS['cs_http_calls'][0]['args']['body'] ?? '{}' ), true );
+		$mjHeaders                = $mjPayload['Messages'][0]['Headers'] ?? [];
+		assert_true(
+			$mjOk && ! isset( $mjHeaders['X-Mailer'] ) && ! isset( $mjHeaders['Return-Path'] ) && ( $mjHeaders['X-Mailer-Type'] ?? '' ) === 'CoreSMTP/Admin/Test',
+			'Mailjet strips disallowed headers like X-Mailer while preserving allowed custom headers'
+		);
+	}
 }
 
 // 6. OAuth2 Auth URLs & Mailers (Gmail, Outlook, Zoho).
