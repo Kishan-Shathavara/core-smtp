@@ -1,15 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Webhook, Server, Mail, X, Copy, Check } from 'lucide-react';
+import { Search, CheckCircle2, Webhook, Server, Mail, X, Copy, Check, FlaskConical, AlertCircle, Clock } from 'lucide-react';
 import { MAILERS } from '../data/showcaseData';
 
 const FILTERS = [
 	{ id: 'all', label: 'All 22 Mailers' },
+	{ id: 'tested', label: 'Tested & Working (11)' },
 	{ id: 'api', label: 'Transactional APIs' },
 	{ id: 'cloud', label: 'OAuth2 & AWS SigV4' },
 	{ id: 'verifier', label: 'Delivery Verifiers (14)' },
 	{ id: 'webhook', label: 'Webhooks (12)' },
 	{ id: 'standard', label: 'SMTP & Native' },
 ];
+
+const TEST_BADGE_STYLES = {
+	verified: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70',
+	gated: 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70',
+	untested: 'bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+};
 
 function MailerAvatar({ mailer }) {
 	if (mailer.icon) {
@@ -33,9 +40,14 @@ export default function MailerExplorer() {
 	const [selected, setSelected] = useState(null);
 	const [copied, setCopied] = useState(false);
 
+	const verifiedCount = MAILERS.filter((m) => m.testing?.kind === 'verified').length;
+	const gatedCount = MAILERS.filter((m) => m.testing?.kind === 'gated').length;
+	const pendingCount = MAILERS.filter((m) => m.testing?.kind === 'untested').length;
+
 	const visible = useMemo(() => {
 		const q = query.trim().toLowerCase();
 		return MAILERS.filter((m) => {
+			if (filter === 'tested' && m.testing?.kind !== 'verified') return false;
 			if (filter === 'api' && m.category !== 'api') return false;
 			if (filter === 'cloud' && m.category !== 'cloud') return false;
 			if (filter === 'standard' && m.category !== 'standard') return false;
@@ -46,6 +58,8 @@ export default function MailerExplorer() {
 				m.name.toLowerCase().includes(q) ||
 				m.vendor.toLowerCase().includes(q) ||
 				m.summary.toLowerCase().includes(q) ||
+				(m.testing?.note || '').toLowerCase().includes(q) ||
+				(m.testing?.badge || '').toLowerCase().includes(q) ||
 				m.slug.toLowerCase().includes(q)
 			);
 		});
@@ -89,6 +103,38 @@ export default function MailerExplorer() {
 							placeholder="Filter 22 mailers..."
 							className="w-full rounded-xl border border-zinc-300 bg-white pl-9 pr-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-violet-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
 						/>
+					</div>
+				</div>
+
+				{/* Developer Testing Summary Bar */}
+				<div className="mb-6 p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+					<div className="flex items-start sm:items-center gap-3">
+						<span className="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800 flex items-center justify-center shrink-0">
+							<FlaskConical className="w-5 h-5" />
+						</span>
+						<div>
+							<h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50 m-0">
+								Developer Real-World Testing Report
+							</h3>
+							<p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 mb-0">
+								Summary of hands-on developer tests across all 22 mailers. Click any card for testing details.
+							</p>
+						</div>
+					</div>
+					<div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+						<button
+							type="button"
+							onClick={() => setFilter('tested')}
+							className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 cursor-pointer"
+						>
+							<CheckCircle2 className="w-3.5 h-3.5" /> {verifiedCount} Tested &amp; Working
+						</button>
+						<span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70">
+							<AlertCircle className="w-3.5 h-3.5" /> {gatedCount} Account / Domain Needed
+						</span>
+						<span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+							<Clock className="w-3.5 h-3.5" /> {pendingCount} Not Tested Yet
+						</span>
 					</div>
 				</div>
 
@@ -140,22 +186,40 @@ export default function MailerExplorer() {
 								</p>
 							</div>
 
-							<div className="flex flex-wrap gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-								{m.verifier && (
-									<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70">
-										<CheckCircle2 className="w-3 h-3" /> Auto-Verify
-									</span>
+							<div className="space-y-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+								{m.testing && (
+									<div className="space-y-1">
+										<span
+											className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+												TEST_BADGE_STYLES[m.testing.kind] || TEST_BADGE_STYLES.untested
+											}`}
+										>
+											{m.testing.kind === 'verified' ? (
+												<CheckCircle2 className="w-3 h-3" />
+											) : m.testing.kind === 'gated' ? (
+												<AlertCircle className="w-3 h-3" />
+											) : (
+												<Clock className="w-3 h-3" />
+											)}
+											{m.testing.badge}
+										</span>
+										<p className="text-[11px] text-zinc-500 dark:text-zinc-400 m-0 leading-snug">
+											{m.testing.note}
+										</p>
+									</div>
 								)}
-								{m.webhook && (
-									<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70">
-										<Webhook className="w-3 h-3" /> Webhook
-									</span>
-								)}
-								{!m.verifier && !m.webhook && (
-									<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
-										{m.regions[0]}
-									</span>
-								)}
+								<div className="flex flex-wrap gap-1.5">
+									{m.verifier && (
+										<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70">
+											<CheckCircle2 className="w-3 h-3" /> Auto-Verify
+										</span>
+									)}
+									{m.webhook && (
+										<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 dark:bg-fuchsia-950/50 dark:text-fuchsia-300 dark:border-fuchsia-800/70">
+											<Webhook className="w-3 h-3" /> Webhook
+										</span>
+									)}
+								</div>
 							</div>
 						</button>
 					))}
@@ -197,6 +261,22 @@ export default function MailerExplorer() {
 
 						<div className="p-6 space-y-4">
 							<p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed m-0">{selected.summary}</p>
+
+							{selected.testing && (
+								<div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 flex items-start justify-between gap-3">
+									<div>
+										<div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Developer Testing Status</div>
+										<div className="text-xs text-zinc-800 dark:text-zinc-200 mt-1">{selected.testing.note}</div>
+									</div>
+									<span
+										className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+											TEST_BADGE_STYLES[selected.testing.kind] || TEST_BADGE_STYLES.untested
+										}`}
+									>
+										{selected.testing.badge}
+									</span>
+								</div>
+							)}
 
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
 								<div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800">
