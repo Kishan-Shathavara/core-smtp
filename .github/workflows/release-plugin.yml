@@ -1,0 +1,144 @@
+name: Build, Test & Package Plugin Zip
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-package:
+    name: Test & Package Core SMTP Zip
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, json, curl, openssl, zip, dom
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build plugin admin CSS & JS bundles
+        run: npm run build
+
+      - name: Build Showcase SPA bundles (required by frontend test suite)
+        run: npm run showcase:build
+
+      - name: Run frontend JS & SSR tests
+        run: npm test
+
+      - name: Fetch WordPress PHPMailer for PHP test suite
+        run: |
+          mkdir -p "${{ runner.temp }}/wp/wp-includes/PHPMailer"
+          for f in PHPMailer.php SMTP.php Exception.php; do
+            curl -fsSL "https://raw.githubusercontent.com/WordPress/WordPress/master/wp-includes/PHPMailer/${f}" \
+              -o "${{ runner.temp }}/wp/wp-includes/PHPMailer/${f}"
+          done
+
+      - name: Run PHP unit tests
+        env:
+          WP_ROOT: ${{ runner.temp }}/wp
+        run: php tests/run-tests.php
+
+      - name: Run WPCS & security audit
+        run: php tests/wpcs-audit.php
+
+      - name: Extract plugin version & verify zip integrity
+        id: meta
+        run: |
+          VERSION=$(php -r "echo preg_match('/^\s*\*\s*Version:\s*([^\r\n]+)/m', file_get_contents('core-smtp.php'), \$m) ? trim(\$m[1]) : '0.0.0';")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Detected Core SMTP version: ${VERSION}"
+
+          STAGE="${{ runner.temp }}/core-smtp-pkg/core-smtp"
+          OUT_DIR="${{ runner.temp }}/release-zips"
+          rm -rf "${{ runner.temp }}/core-smtp-pkg" "$OUT_DIR"
+          mkdir -p "$STAGE" "$OUT_DIR"
+
+          rsync -av \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.planning/' \
+            --exclude='node_modules/' \
+            --exclude='assets/src/' \
+            --exclude='showcase/' \
+            --exclude='docs/' \
+            --exclude='tests/' \
+            --exclude='playwright-report/' \
+            --exclude='test-results/' \
+            --exclude='package.json' \
+            --exclude='package-lock.json' \
+            --exclude='.gitignore' \
+            --exclude='*.xlsx' \
+            --exclude='*.zip' \
+            --exclude='*.log' \
+            ./ "$STAGE/"
+
+          ZIP_NAME="core-smtp-${VERSION}.zip"
+          (cd "${{ runner.temp }}/core-smtp-pkg" && zip -r "${OUT_DIR}/${ZIP_NAME}" core-smtp)
+          zip -T "${OUT_DIR}/${ZIP_NAME}"
+          ls -lh "${OUT_DIR}/${ZIP_NAME}"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "zip_path=${OUT_DIR}/${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload plugin zip artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.meta.outputs.zip_name }}
+          path: ${{ steps.meta.outputs.zip_path }}
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release Zip
+    needs: build-and-package
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packaged plugin zip
+        uses: actions/download-artifact@v8
+        with:
+          pattern: core-smtp-*.zip
+          merge-multiple: true
+          path: dist
+
+      - name: Verify zip before release upload
+        run: |
+          ls -lh dist/
+          for z in dist/*.zip; do zip -T "$z"; done
+
+      - name: Attach plugin zip to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', needs.build-and-package.outputs.version) }}
+          target_commitish: ${{ github.sha }}
+          name: Core SMTP v${{ needs.build-and-package.outputs.version }}
+          generate_release_notes: true
+          make_latest: 'true'
+          files: dist/*.zip
