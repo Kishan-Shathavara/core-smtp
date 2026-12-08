@@ -18,7 +18,7 @@ define( 'ABSPATH', $tempRoot . '/' );
 define( 'WPINC', 'wp-includes' );
 define( 'WP_CONTENT_DIR', $tempRoot . '/wp-content' );
 define( 'WP_PLUGIN_DIR', $tempRoot . '/wp-content/plugins' );
-define( 'CORE_SMTP_VERSION', '5.0.0' );
+define( 'CORE_SMTP_VERSION', '5.1.0' );
 define( 'CORE_SMTP_PLUGIN_FILE', dirname( __DIR__ ) . '/core-smtp.php' );
 define( 'CORE_SMTP_PLUGIN_DIR', dirname( __DIR__ ) . '/' );
 define( 'CORE_SMTP_PLUGIN_URL', 'https://example.com/wp-content/plugins/core-smtp/' );

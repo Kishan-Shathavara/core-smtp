@@ -418,7 +418,7 @@ export default function PipelineSimulator() {
 						</span>
 						<span className="inline-flex items-center gap-1.5">
 							<AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-							Interactive front-end simulation matching live Core SMTP v5.0 logic.
+							Interactive front-end simulation matching live Core SMTP v5.1 logic.
 						</span>
 					</div>
 				</div>

@@ -140,7 +140,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	const { default: App } = await loadMod('App.js');
 
 	const sampleBootstrap = {
-		version: '5.0.0',
+		version: '5.1.0',
 		plugin_url: 'https://antigravity-dev.test/wp-content/plugins/core-smtp/',
 		site_name: 'Antigravity Test',
 		site_domain: 'antigravity-dev.test',

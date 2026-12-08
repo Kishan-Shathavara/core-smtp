@@ -3,7 +3,7 @@
  * Plugin Name:       Core SMTP
  * Plugin URI:        https://github.com/core-smtp/core-smtp
  * Description:       Independent, full-featured WordPress SMTP and transactional email suite with multi-mailer support, smart routing, backup connections, logging, tracking, alerts, and reports.
- * Version:           5.0.0
+ * Version:           5.1.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Core SMTP Contributors
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'CORE_SMTP_VERSION' ) ) {
-	define( 'CORE_SMTP_VERSION', '5.0.0' );
+	define( 'CORE_SMTP_VERSION', '5.1.0' );
 }
 if ( ! defined( 'CORE_SMTP_PHP_VER' ) ) {
 	define( 'CORE_SMTP_PHP_VER', '8.0' );

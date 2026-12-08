@@ -71,7 +71,7 @@ export default function App() {
 								Core SMTP
 							</span>
 							<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800">
-								v5.0.0
+								v5.1.0
 							</span>
 						</div>
 					</a>
@@ -377,7 +377,7 @@ export default function App() {
 					<div className="flex items-center gap-3">
 						<img src="./assets/core-smtp-logo.svg" alt="Core SMTP" className="w-8 h-8 rounded-lg" />
 						<div>
-							<div className="text-sm font-bold text-zinc-950 dark:text-zinc-50">Core SMTP v5.0.0</div>
+							<div className="text-sm font-bold text-zinc-950 dark:text-zinc-50">Core SMTP v5.1.0</div>
 							<div className="text-xs text-zinc-500 dark:text-zinc-400">
 								GPL-2.0-or-later · Built with PHP 8.0+, React 19, Tailwind CSS v4 &amp; esbuild
 							</div>

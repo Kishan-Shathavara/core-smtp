@@ -4,7 +4,7 @@ Tags: smtp, wp mail smtp, transactional email, email log, email tracking
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 5.0.0
+Stable tag: 5.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Transactional and SMTP email plugin with 22 mailers, smart routing, backup conne
 * **Bounce Suppression List**: Automatically add hard-bounced addresses from webhooks/verifiers to `{prefix}core_smtp_suppressions`, manage/unblock entries in Tools → Suppressions, and block non-test sends to suppressed inboxes before hurting domain reputation.
 * **Interactive Queue Monitor & Exponential Retry Backoff**: Inspect queued items, send or cancel individual rows, and automatically reschedule transient 4xx/5xx/timeout errors with exponential backoff (`2m` / `10m` / `30m`).
 * **Email Log, Custom Resend, Tracking & Print View**: Live 5-second Auto-Sync, 5 lifecycle filters, sandboxed HTML preview, Resend to custom recipient override, HMAC-SHA256 open/click tracking, MD5-deduplicated attachments, bulk resend, EML export, and standalone full-height Print View.
-* **Token-Verified Webhooks & 1-Click Auto-Registration**: Real-time bounce/delivery reconciliation across 11 webhook providers (authenticated via Mailgun HMAC or site-unique tokens) plus 1-click API webhook registration for Mailgun, Brevo, Resend, and Postmark.
+* **Token-Verified Webhooks & 1-Click Auto-Registration**: Real-time bounce/delivery reconciliation across 12 webhook providers (authenticated via Mailgun HMAC or site-unique tokens) plus 1-click API webhook registration for Mailgun, Brevo, Resend, and Postmark.
 * **Multisite Switcher, Dark Mode, ESM Lazy Chunks & WordPress i18n**: Code-split React 19 views, Light/Dark mode toggle, Network Admin Subsite Inspector dropdown, and full `languages/core-smtp.pot` translation support.
 * **7 Failure & Hard-Bounce Alert Channels**: Direct Email, Slack, Discord, Microsoft Teams, Twilio SMS, WhatsApp Cloud API, and SSRF-protected Custom JSON Webhooks with 5-minute flood cooldown and live Test Alerts.
 * **Queue, Rate Limiting & 26 Core Email Controls**: Async background queue, sliding-window rate caps (minute/hour/day/week/month), Staging "Do Not Send" mode, and 26 granular switches for WordPress system notifications.
@@ -46,6 +46,14 @@ No. Gmail, Microsoft 365 / Outlook, and Zoho Mail use your own OAuth2 Client ID 
 Yes. Define `CORE_SMTP_ON` as `true` alongside any `CORE_SMTP_*` constants listed under **Documentation → Advanced & CLI** in your WordPress admin dashboard.
 
 == Changelog ==
+
+= 5.1.0 =
+* Added dual-mode SparkPost (Bird Email) support for modern `bk_*` / `bm_*` Open Platform API keys alongside legacy SparkPost keys.
+* Expanded automatic delivery verification pollers from 12 to 14 (SendGrid & Scaleway), added progressive retries (`15s` / `60s` / `180s`), and wired live throttled auto-sync into Dashboard and Email Log views.
+* Added idempotent provider open/click telemetry sync into Email Log Tracking (`DeliveryVerification` & 12 inbound `Webhooks` incl. SendGrid & Bird), plus hover tooltips on Tracking counts and `Failed` badges.
+* Added one-click Reset Mailer confirmation action, authentic WebP/SVG mailer logos, and updated acquired brand labels (`SendGrid (Twilio)`, `SparkPost (Bird Email)`, etc.).
+* Fixed Mailgun multipart headers, Mailjet disallowed headers, Zoho Mail OAuth2 authorization/account resolution, and Export Email Logs lowercase download token validation.
+* Added standalone public GitHub Pages Showcase SPA (`showcase/` -> `docs/`).
 
 = 5.0.0 =
 * Full React 19 + Tailwind CSS v4 Admin SPA with Dashboard, Settings, Email Log, Reports, Tools, Setup Wizard, and Documentation Hub.

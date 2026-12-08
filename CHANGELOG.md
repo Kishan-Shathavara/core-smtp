@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
-## [Unreleased] — Post-v5.0 Enhancements
+## [5.1.0] — 2026-12-08 — Delivery Telemetry, Bird Email, Mailer Fixes & Public Showcase SPA
 
 ### Added
 - **GitHub Pages Public Showcase SPA** ([`showcase/`](showcase/), [`docs/index.html`](docs/index.html), [`package.json`](package.json)):
