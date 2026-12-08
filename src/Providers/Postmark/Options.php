@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'postmark';
-		$this->title       = __( 'Postmark', 'core-smtp' );
-		$this->description = __( 'Fast transactional email delivery using Postmark Server API Tokens and Message Streams.', 'core-smtp' );
+		$this->title       = __( 'Postmark (ActiveCampaign)', 'core-smtp' );
+		$this->description = __( 'Fast transactional email delivery using ActiveCampaign Postmark Server API Tokens and Message Streams.', 'core-smtp' );
 	}
 
 	public function get_fields_schema(): array {

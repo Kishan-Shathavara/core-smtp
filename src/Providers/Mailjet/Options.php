@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'mailjet';
-		$this->title       = __( 'Mailjet', 'core-smtp' );
-		$this->description = __( 'Send emails via the Mailjet v3.1 Send API.', 'core-smtp' );
+		$this->title       = __( 'Mailjet (Sinch)', 'core-smtp' );
+		$this->description = __( 'Send emails via the Sinch Mailjet v3.1 Send API.', 'core-smtp' );
 	}
 
 	public function get_fields_schema(): array {

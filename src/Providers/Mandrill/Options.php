@@ -17,7 +17,7 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'mandrill';
-		$this->title       = __( 'Mandrill', 'core-smtp' );
+		$this->title       = __( 'Mandrill (Mailchimp)', 'core-smtp' );
 		$this->description = __( 'Send emails via Mailchimp Transactional (Mandrill) API.', 'core-smtp' );
 	}
 

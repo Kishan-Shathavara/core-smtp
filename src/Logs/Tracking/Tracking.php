@@ -339,6 +339,40 @@ class Tracking {
 	}
 
 	/**
+	 * Synchronize cumulative provider-reported open/click counts without double-counting.
+	 *
+	 * @param int $email_log_id    Email log ID.
+	 * @param int $provider_opens  Cumulative opens reported by the mailer API.
+	 * @param int $provider_clicks Cumulative clicks reported by the mailer API.
+	 *
+	 * @return bool True if at least one new open/click event was recorded.
+	 */
+	public function sync_provider_counts( int $email_log_id, int $provider_opens, int $provider_clicks ): bool {
+		if ( $email_log_id <= 0 || ( $provider_opens <= 0 && $provider_clicks <= 0 ) ) {
+			return false;
+		}
+
+		$current = self::get_counts_for_email( $email_log_id );
+		$changed = false;
+
+		$open_diff = max( 0, min( 50, $provider_opens - $current['opens'] ) );
+		for ( $i = 0; $i < $open_diff; $i++ ) {
+			if ( $this->record_event( $email_log_id, self::EVENT_OPEN, 0 ) > 0 ) {
+				$changed = true;
+			}
+		}
+
+		$click_diff = max( 0, min( 50, $provider_clicks - $current['clicks'] ) );
+		for ( $i = 0; $i < $click_diff; $i++ ) {
+			if ( $this->record_event( $email_log_id, self::EVENT_CLICK, 0 ) > 0 ) {
+				$changed = true;
+			}
+		}
+
+		return $changed;
+	}
+
+	/**
 	 * Fetch open & click counts for a given email log ID.
 	 *
 	 * @param int $email_log_id Email log ID.

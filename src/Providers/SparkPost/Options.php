@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'sparkpost';
-		$this->title       = __( 'SparkPost', 'core-smtp' );
-		$this->description = __( 'Enterprise email delivery via SparkPost US or EU Transmissions API.', 'core-smtp' );
+		$this->title       = __( 'SparkPost (Bird Email)', 'core-smtp' );
+		$this->description = __( 'SparkPost joined Bird Email to combine enterprise email delivery via US or EU Transmissions API.', 'core-smtp' );
 	}
 
 	public function get_fields_schema(): array {

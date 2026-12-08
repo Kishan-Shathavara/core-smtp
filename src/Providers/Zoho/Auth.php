@@ -49,7 +49,8 @@ class Auth extends AuthAbstract {
 		if ( '' === $client_id ) {
 			return '';
 		}
-		return add_query_arg(
+		return $this->build_auth_url(
+			'https://accounts.' . $this->get_base_domain() . '/oauth/v2/auth',
 			[
 				'client_id'     => $client_id,
 				'response_type' => 'code',
@@ -58,8 +59,7 @@ class Auth extends AuthAbstract {
 				'access_type'   => 'offline',
 				'prompt'        => 'consent',
 				'state'         => $this->create_oauth_state(),
-			],
-			'https://accounts.' . $this->get_base_domain() . '/oauth/v2/auth'
+			]
 		);
 	}
 
@@ -85,11 +85,14 @@ class Auth extends AuthAbstract {
 		$data = Helpers::json_decode_safe( wp_remote_retrieve_body( $resp ) ) ?? [];
 		if ( ! empty( $data['access_token'] ) ) {
 			$this->save_token_data( $data );
-			$this->fetch_and_save_account_details( (string) $data['access_token'] );
+			$acct = $this->fetch_and_save_account_details( (string) $data['access_token'] );
+			if ( empty( $acct['ok'] ) ) {
+				return [ 'ok' => false, 'error' => (string) ( $acct['error'] ?? __( 'Failed to fetch Zoho Mail account details.', 'core-smtp' ) ) ];
+			}
 			return [ 'ok' => true ];
 		}
 
-		return [ 'ok' => false, 'error' => (string) ( $data['error'] ?? __( 'Zoho OAuth failed.', 'core-smtp' ) ) ];
+		return [ 'ok' => false, 'error' => (string) ( $data['error_description'] ?? $data['error'] ?? __( 'Zoho OAuth failed.', 'core-smtp' ) ) ];
 	}
 
 	public function refresh_access_token( string $refresh_token ): array {
@@ -122,8 +125,10 @@ class Auth extends AuthAbstract {
 	 * Fetch primary Zoho accountId and email address.
 	 *
 	 * @param string $token OAuth access token.
+	 *
+	 * @return array{ok: bool, error?: string}
 	 */
-	private function fetch_and_save_account_details( string $token ): void {
+	private function fetch_and_save_account_details( string $token ): array {
 		$resp = wp_safe_remote_get(
 			'https://mail.' . $this->get_base_domain() . '/api/accounts',
 			[
@@ -131,8 +136,13 @@ class Auth extends AuthAbstract {
 				'headers' => [ 'Authorization' => 'Zoho-oauthtoken ' . $token ],
 			]
 		);
-		if ( ! is_wp_error( $resp ) && 200 === (int) wp_remote_retrieve_response_code( $resp ) ) {
-			$data    = Helpers::json_decode_safe( wp_remote_retrieve_body( $resp ) ) ?? [];
+		if ( is_wp_error( $resp ) ) {
+			return [ 'ok' => false, 'error' => $resp->get_error_message() ];
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$data = Helpers::json_decode_safe( wp_remote_retrieve_body( $resp ) ) ?? [];
+		if ( 200 === $code ) {
 			$account = $data['data'][0] ?? [];
 			if ( ! empty( $account['accountId'] ) ) {
 				$this->options->set(
@@ -146,7 +156,15 @@ class Auth extends AuthAbstract {
 						],
 					]
 				);
+				return [ 'ok' => true ];
 			}
+			return [
+				'ok'    => false,
+				'error' => __( 'Zoho OAuth connected, but no Zoho Mail mailbox account was returned for this region.', 'core-smtp' ),
+			];
 		}
+
+		$err = (string) ( $data['data']['moreInfo'] ?? $data['status']['description'] ?? sprintf( __( 'Zoho account lookup failed (HTTP %d). Check Region / Domain.', 'core-smtp' ), $code ) );
+		return [ 'ok' => false, 'error' => $err ];
 	}
 }

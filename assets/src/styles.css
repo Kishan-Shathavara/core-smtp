@@ -96,6 +96,10 @@
 	background-color: #ffffff !important;
 	border-color: #3f3f46 !important;
 }
+#core-smtp-root .core-smtp-dark span.core-smtp-logo-tile {
+	background-color: #ffffff !important;
+	border-color: #3f3f46 !important;
+}
 #core-smtp-root .core-smtp-dark .bg-white\/70,
 #core-smtp-root .core-smtp-dark .bg-white\/80,
 #core-smtp-root .core-smtp-dark .bg-white\/90 {

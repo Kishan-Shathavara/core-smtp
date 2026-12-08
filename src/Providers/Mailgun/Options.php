@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'mailgun';
-		$this->title       = __( 'Mailgun', 'core-smtp' );
-		$this->description = __( 'Send transactional emails via Mailgun US or EU HTTP API.', 'core-smtp' );
+		$this->title       = __( 'Mailgun (Sinch)', 'core-smtp' );
+		$this->description = __( 'Send transactional emails via Sinch Mailgun US or EU HTTP API.', 'core-smtp' );
 	}
 
 	public function get_supports(): array {

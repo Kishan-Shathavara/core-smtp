@@ -34,7 +34,8 @@ class Auth extends AuthAbstract {
 			return '';
 		}
 
-		return add_query_arg(
+		return $this->build_auth_url(
+			self::AUTH_URL,
 			[
 				'client_id'              => $client_id,
 				'redirect_uri'           => $this->get_redirect_uri(),
@@ -44,8 +45,7 @@ class Auth extends AuthAbstract {
 				'prompt'                 => 'consent',
 				'include_granted_scopes' => 'true',
 				'state'                  => $this->create_oauth_state(),
-			],
-			self::AUTH_URL
+			]
 		);
 	}
 

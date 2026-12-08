@@ -69,7 +69,7 @@ class LogsPage {
 
 		if ( 'recheck' === $mode && $email_id > 0 ) {
 			check_admin_referer( 'core_smtp_log_recheck_' . $email_id );
-			( new DeliveryVerification() )->process( $email_id, 1 );
+			( new DeliveryVerification() )->recheck_now( $email_id );
 			wp_safe_redirect( add_query_arg( [ 'page' => 'core-smtp-logs', 'email_id' => $email_id ], admin_url( 'admin.php' ) ) );
 			exit;
 		}

@@ -222,7 +222,29 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	];
 	for (const slug of allMailers) {
 		const logoHtml = renderToStaticMarkup(React.createElement(MailerLogo, { slug, size: 'md' }));
-		assert.ok(logoHtml.includes('<svg') && !logoHtml.includes('<img'), `MailerLogo renders inline SVG mark for ${slug}`);
+		assert.ok(logoHtml.includes('<svg') && !logoHtml.includes('<img'), `MailerLogo renders inline SVG fallback in bare SSR for ${slug}`);
+	}
+
+	const faviconMailers = [
+		'sendlayer', 'smtpcom', 'brevo', 'amazonses', 'gmail', 'outlook',
+		'mailgun', 'sendgrid', 'postmark', 'sparkpost', 'zoho', 'mailersend', 'mailjet',
+		'mandrill', 'resend', 'elasticemail', 'smtp2go', 'zeptomail', 'mailtrap', 'scaleway',
+	];
+	const origWinForLogo = globalThis.window;
+	try {
+		globalThis.window = { coreSmtpApp: { pluginUrl: 'https://example.test/wp-content/plugins/core-smtp/' } };
+		for (const slug of faviconMailers) {
+			const html = renderToStaticMarkup(React.createElement(MailerLogo, { slug, size: 'sm' }));
+			const match = html.match(/src="https:\/\/example\.test\/wp-content\/plugins\/core-smtp\/assets\/images\/mailers\/([^"]+\.(?:webp|svg))"/);
+			assert.ok(match && match[1], `MailerLogo renders bundled WebP/SVG site favicon for ${slug}`);
+			assert.equal(
+				fs.existsSync(path.join(PLUGIN_ROOT, 'assets', 'images', 'mailers', match[1])),
+				true,
+				`Bundled favicon file exists on disk for ${slug}: ${match[1]}`
+			);
+		}
+	} finally {
+		globalThis.window = origWinForLogo;
 	}
 
 	// Verify Tailwind CSS animate-pulse skeleton states across all views.

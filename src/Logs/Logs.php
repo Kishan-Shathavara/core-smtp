@@ -167,7 +167,7 @@ class Logs {
 			if ( '' !== $msg_id ) {
 				$email->message_id = $msg_id;
 			}
-			if ( $mailer->should_verify_sent_status() ) {
+			if ( $mailer->should_verify_sent_status() && DeliveryVerification::supports_mailer( $email->mailer ) ) {
 				$email->status = Email::STATUS_WAITING;
 				DeliveryVerification::schedule( $email->id, 1 );
 			} else {

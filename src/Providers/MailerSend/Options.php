@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'mailersend';
-		$this->title       = __( 'MailerSend', 'core-smtp' );
-		$this->description = __( 'Send transactional emails via MailerSend v1 API.', 'core-smtp' );
+		$this->title       = __( 'MailerSend (MailerLite)', 'core-smtp' );
+		$this->description = __( 'Send transactional emails via MailerSend (MailerLite / Vercom) v1 API.', 'core-smtp' );
 	}
 
 	public function get_fields_schema(): array {

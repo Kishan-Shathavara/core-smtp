@@ -45,6 +45,7 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 	const [resendCustomOpen, setResendCustomOpen] = useState(false);
 	const [resendCustomTo, setResendCustomTo] = useState('');
 	const [resendSending, setResendSending] = useState(false);
+	const [recheckingId, setRecheckingId] = useState(null);
 	const inFlightRef = useRef(false);
 
 	const loadLogs = useCallback(
@@ -65,6 +66,7 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 					search,
 					date_from: dateFrom,
 					date_to: dateTo,
+					...(manual ? { refresh_status: '1' } : {}),
 				});
 				const res = await apiRequest(`/admin/logs?${qs.toString()}`);
 				setData(res);
@@ -197,13 +199,21 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 	};
 
 	const recheckSingle = async (id) => {
+		setRecheckingId(id);
 		try {
 			const res = await apiRequest(`/admin/logs/${id}/recheck`, { method: 'POST' });
-			setDetail(res);
+			if (Number(inspectLogId) === Number(id)) {
+				setDetail(res);
+			}
 			loadLogs({ silent: true });
-			notify(`Status updated: ${res.status_label}`, 'info');
+			const eng = [Number(res.opens) > 0 ? `${res.opens} open` : '', Number(res.clicks) > 0 ? `${res.clicks} click` : '']
+				.filter(Boolean)
+				.join(', ');
+			notify(`Status: ${res.status_label}${eng ? ` (${eng})` : ''}`, res.status === 3 ? 'success' : 'info');
 		} catch (e) {
 			notify(e.message, 'error');
+		} finally {
+			setRecheckingId(null);
 		}
 	};
 
@@ -383,7 +393,12 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 									<th className="py-2.5 px-3 font-medium">To</th>
 									<th className="py-2.5 px-3 font-medium">Mailer</th>
 									<th className="py-2.5 px-3 font-medium">Source</th>
-									<th className="py-2.5 px-3 font-medium">Tracking</th>
+									<th
+										className="py-2.5 px-3 font-medium"
+										title="Open count (eye icon) and link click count (cursor icon)"
+									>
+										Tracking
+									</th>
 									<th className="py-2.5 pr-5 pl-3 font-medium">Date</th>
 								</tr>
 							</thead>
@@ -406,7 +421,25 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 												/>
 											</td>
 											<td className="py-3 px-3">
-												<StatusBadge status={row.status} label={row.status_label} />
+												<div className="inline-flex items-center gap-1.5">
+													<StatusBadge
+														status={row.status}
+														label={row.status_label}
+														title={Number(row.status) === 0 ? row.error_text || 'Mail sending failed' : undefined}
+													/>
+													{Number(row.status) === 2 && (
+														<button
+															type="button"
+															onClick={() => recheckSingle(row.id)}
+															disabled={recheckingId === row.id}
+															title="Check delivery status with provider now"
+															aria-label={`Check delivery status for log #${row.id}`}
+															className="p-1 rounded-md text-amber-700 hover:bg-amber-100/80 bg-transparent border-0 cursor-pointer disabled:opacity-50"
+														>
+															<RefreshCw className={`w-3.5 h-3.5 ${recheckingId === row.id ? 'animate-spin' : ''}`} />
+														</button>
+													)}
+												</div>
 											</td>
 											<td className="py-3 px-3">
 												<button
@@ -429,6 +462,20 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 											<td className="py-3 px-3 text-slate-500 text-xs">{row.initiator_name || '—'}</td>
 											<td className="py-3 px-3 text-xs tabular-nums">
 												<span
+													title={
+														Number(row.opens) === 1
+															? 'Opened: 1 time'
+															: Number(row.opens) > 0
+																? `Opened: ${row.opens} times`
+																: 'Not opened yet'
+													}
+													aria-label={
+														Number(row.opens) === 1
+															? 'Opened 1 time'
+															: Number(row.opens) > 0
+																? `Opened ${row.opens} times`
+																: 'Not opened yet'
+													}
 													className={`inline-flex items-center gap-1 mr-2 px-1.5 py-0.5 rounded-md ${
 														Number(row.opens) > 0
 															? 'bg-emerald-50 text-emerald-700 font-semibold'
@@ -438,6 +485,20 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 													<Eye className="w-3.5 h-3.5" /> {row.opens}
 												</span>
 												<span
+													title={
+														Number(row.clicks) === 1
+															? 'Clicked: 1 time'
+															: Number(row.clicks) > 0
+																? `Clicked: ${row.clicks} times`
+																: 'No link clicks yet'
+													}
+													aria-label={
+														Number(row.clicks) === 1
+															? 'Clicked 1 time'
+															: Number(row.clicks) > 0
+																? `Clicked ${row.clicks} times`
+																: 'No link clicks yet'
+													}
 													className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md ${
 														Number(row.clicks) > 0
 															? 'bg-violet-50 text-violet-700 font-semibold'
@@ -511,7 +572,11 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 							<div className="flex-1 overflow-y-auto p-6 space-y-5">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="flex items-center gap-2">
-										<StatusBadge status={detail.status} label={detail.status_label} />
+										<StatusBadge
+											status={detail.status}
+											label={detail.status_label}
+											title={Number(detail.status) === 0 ? detail.error_text || 'Mail sending failed' : undefined}
+										/>
 										<span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
 											Mailer: {detail.mailer}
 										</span>
@@ -535,9 +600,9 @@ export default function LogsView({ inspectLogId, setInspectLogId, notify }) {
 										>
 											Resend to...
 										</Button>
-										{detail.status === 2 && (
-											<Button size="sm" variant="secondary" onClick={() => recheckSingle(detail.id)}>
-												<RefreshCw className="w-3.5 h-3.5" /> Re-check
+										{(detail.status === 2 || detail.can_verify_status) && (
+											<Button size="sm" variant="secondary" loading={recheckingId === detail.id} onClick={() => recheckSingle(detail.id)}>
+												<RefreshCw className="w-3.5 h-3.5" /> {detail.status === 2 ? 'Re-check' : 'Sync Status'}
 											</Button>
 										)}
 										<Button size="sm" variant="secondary" href={detail.print_url} target="_blank">

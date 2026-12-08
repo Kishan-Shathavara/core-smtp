@@ -34,7 +34,8 @@ class Auth extends AuthAbstract {
 			return '';
 		}
 
-		return add_query_arg(
+		return $this->build_auth_url(
+			self::AUTH_URL,
 			[
 				'client_id'     => $client_id,
 				'response_type' => 'code',
@@ -42,8 +43,7 @@ class Auth extends AuthAbstract {
 				'response_mode' => 'query',
 				'scope'         => self::SCOPES,
 				'state'         => $this->create_oauth_state(),
-			],
-			self::AUTH_URL
+			]
 		);
 	}
 

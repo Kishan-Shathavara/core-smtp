@@ -17,8 +17,8 @@ class Options extends OptionsAbstract {
 
 	public function __construct() {
 		$this->slug        = 'sendgrid';
-		$this->title       = __( 'SendGrid', 'core-smtp' );
-		$this->description = __( 'Send emails reliably using the SendGrid v3 Web API.', 'core-smtp' );
+		$this->title       = __( 'SendGrid (Twilio)', 'core-smtp' );
+		$this->description = __( 'Send emails reliably using the Twilio SendGrid v3 Web API.', 'core-smtp' );
 	}
 
 	public function get_fields_schema(): array {

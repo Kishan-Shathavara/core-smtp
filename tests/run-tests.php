@@ -486,6 +486,83 @@ foreach ( $apiMailerFixtures as $slug => [ $cfg, $hostSub, $statusCode, $respBod
 	}
 }
 
+// 5b. SparkPost (Bird Email) Open Platform API key (bk_*/bm_*) dual-mode routing, payload & preflight.
+$birdConnId = $cm->create_additional_connection(
+	'Test SparkPost Bird',
+	[
+		'mail'      => [ 'mailer' => 'sparkpost' ],
+		'sparkpost' => [ 'api_key' => 'bk_eu1_testkey123', 'region' => 'US' ],
+	]
+);
+$birdConn = $cm->get_connection( $birdConnId );
+$birdPm   = new CoreSMTP\MailCatcher( true );
+$birdPm->setFrom( 'from@example.com', 'From Name' );
+$birdPm->addAddress( 'to@example.com', 'To Name' );
+$birdPm->addCC( 'cc@example.com', 'CC Name' );
+$birdPm->addBCC( 'bcc@example.com' );
+$birdPm->addReplyTo( 'reply@example.com', 'Reply Name' );
+$birdPm->Subject     = 'Bird Test';
+$birdPm->Body        = '<p>Hello Bird</p>';
+$birdPm->AltBody     = 'Hello Bird';
+$birdPm->ContentType = 'text/html';
+$birdPm->addStringAttachment( 'hello-bird', 'bird.txt', 'base64', 'text/plain' );
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [
+	'response' => [ 'code' => 202 ],
+	'headers'  => [],
+	'body'     => '{"id":"em_bird_123"}',
+];
+$birdMailer  = $birdConn->get_mailer( $birdPm );
+$birdOk      = $birdMailer && $birdMailer->send();
+$birdUrl     = $GLOBALS['cs_http_calls'][0]['url'] ?? '';
+$birdAuth    = $GLOBALS['cs_http_calls'][0]['args']['headers']['Authorization'] ?? '';
+$birdPayload = json_decode( (string) ( $GLOBALS['cs_http_calls'][0]['args']['body'] ?? '{}' ), true );
+assert_true(
+	$birdOk
+		&& 'https://eu1.platform.bird.com/v1/email/messages' === $birdUrl
+		&& 'Bearer bk_eu1_testkey123' === $birdAuth
+		&& 'em_bird_123' === $birdMailer->get_message_id()
+		&& ! isset( $birdPayload['content'] )
+		&& ! isset( $birdPayload['recipients'] )
+		&& ( $birdPayload['from']['email'] ?? '' ) === 'from@example.com'
+		&& ( $birdPayload['to'][0]['email'] ?? '' ) === 'to@example.com'
+		&& ( $birdPayload['cc'][0]['email'] ?? '' ) === 'cc@example.com'
+		&& ( $birdPayload['bcc'][0]['email'] ?? '' ) === 'bcc@example.com'
+		&& ( $birdPayload['reply_to'][0]['email'] ?? '' ) === 'reply@example.com'
+		&& ( $birdPayload['html'] ?? '' ) === '<p>Hello Bird</p>'
+		&& ( $birdPayload['text'] ?? '' ) === 'Hello Bird'
+		&& ( $birdPayload['attachments'][0]['filename'] ?? '' ) === 'bird.txt',
+	'SparkPost (Bird Email) detects bk_* key, routes to Bird Email API with Bearer auth, and formats top-level payload'
+);
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [
+	'response' => [ 'code' => 200 ],
+	'headers'  => [],
+	'body'     => '{"data":[]}',
+];
+$birdPreflight = ( new CoreSMTP\Providers\Preflight() )->check( $birdConn );
+assert_true(
+	! empty( $birdPreflight['ok'] )
+		&& 'https://eu1.platform.bird.com/v1/email/messages' === ( $GLOBALS['cs_http_calls'][0]['url'] ?? '' )
+		&& 'Bearer bk_eu1_testkey123' === ( $GLOBALS['cs_http_calls'][0]['args']['headers']['Authorization'] ?? '' ),
+	'SparkPost (Bird Email) preflight probes Bird Email API with Bearer authorization'
+);
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [
+	'response' => [ 'code' => 401 ],
+	'headers'  => [],
+	'body'     => '{"error":{"message":"InvalidAPIKey"}}',
+];
+$birdErrMailer = $birdConn->get_mailer( $birdPm );
+$birdErrOk     = $birdErrMailer && $birdErrMailer->send();
+assert_true(
+	! $birdErrOk && 'InvalidAPIKey' === $birdErrMailer->get_last_error(),
+	'SparkPost (Bird Email) parses error.message on Bird HTTP error response'
+);
+
 // 6. OAuth2 Auth URLs & Mailers (Gmail, Outlook, Zoho).
 $gConn = $cm->get_connection(
 	$cm->create_additional_connection(
@@ -521,14 +598,212 @@ $zConn = $cm->get_connection(
 	)
 );
 $zAuth = CoreSMTP\Providers\Loader::get_auth( 'zoho', $zConn );
-assert_true( $zAuth && false !== strpos( $zAuth->get_auth_url(), 'accounts.zohocloud.ca' ), 'Zoho maps Canada region to zohocloud.ca' );
+$zUrl  = $zAuth ? $zAuth->get_auth_url() : '';
+parse_str( (string) parse_url( $zUrl, PHP_URL_QUERY ), $zQuery );
+assert_true(
+	$zAuth && false !== strpos( $zUrl, 'accounts.zohocloud.ca' ) && false !== strpos( (string) ( $zQuery['redirect_uri'] ?? '' ), 'tab=auth' ),
+	'Zoho maps Canada region to zohocloud.ca and percent-encodes redirect_uri with tab=auth intact'
+);
+
+$areaAdmin = new CoreSMTP\Admin\Area();
+$oauthErr  = $areaAdmin->process_oauth_callback( [ 'tab' => 'auth', 'error' => 'access_denied' ] );
+assert_true(
+	true === $oauthErr['handled'] && false === $oauthErr['ok'] && false !== strpos( $oauthErr['message'], 'access_denied' ),
+	'Area::process_oauth_callback surfaces OAuth error rejections clearly'
+);
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static function ( string $url ) {
+	if ( false !== strpos( $url, '/oauth/v2/token' ) ) {
+		return [ 'response' => [ 'code' => 200 ], 'body' => '{"access_token":"z_tok_123","refresh_token":"z_ref_123","expires_in":3600}' ];
+	}
+	return [ 'response' => [ 'code' => 200 ], 'body' => '{"data":[{"accountId":"acc_789","primaryEmailAddress":"mailer@example.in","displayName":"Zoho Tester"}]}' ];
+};
+$zState    = $zAuth->create_oauth_state();
+$oauthDone = $areaAdmin->process_oauth_callback( [ 'tab' => 'auth', 'code' => 'z_code_1', 'state' => $zState ] );
+assert_true(
+	true === $oauthDone['handled'] && true === $oauthDone['ok'] && $zAuth->is_connected(),
+	'Area::process_oauth_callback exchanges Zoho authorization code and saves account details'
+);
 
 // 7. DeliveryVerification & Webhooks (incl. Mailgun HMAC).
 $dv = new CoreSMTP\Logs\DeliveryVerification\DeliveryVerification();
 assert_true( $dv->interpret_status_payload( 'sendlayer', [ 'Events' => [ [ 'Event' => 'delivered' ] ] ] )['status'] === CoreSMTP\Logs\Email::STATUS_DELIVERED, 'DeliveryVerification maps SendLayer delivered' );
 assert_true( $dv->interpret_status_payload( 'postmark', [ 'MessageEvents' => [ [ 'Type' => 'Bounced', 'Details' => [ 'Summary' => 'Hard' ] ] ] ] )['status'] === CoreSMTP\Logs\Email::STATUS_UNSENT, 'DeliveryVerification maps Postmark bounce' );
+assert_true( $dv->interpret_status_payload( 'sparkpost', [ 'status' => 'delivered', 'delivered_count' => 1 ] )['status'] === CoreSMTP\Logs\Email::STATUS_DELIVERED, 'DeliveryVerification maps Bird delivered status' );
+assert_true( $dv->interpret_status_payload( 'sendgrid', [ 'status' => 'delivered' ] )['status'] === CoreSMTP\Logs\Email::STATUS_DELIVERED, 'DeliveryVerification maps SendGrid delivered status' );
+assert_true( $dv->interpret_status_payload( 'scaleway', [ 'status' => 'sent' ] )['status'] === CoreSMTP\Logs\Email::STATUS_DELIVERED, 'DeliveryVerification maps Scaleway sent/delivered status' );
+assert_true( $dv->interpret_status_payload( 'scaleway', [ 'status' => 'failed', 'status_details' => 'Hard bounce' ] )['status'] === CoreSMTP\Logs\Email::STATUS_UNSENT, 'DeliveryVerification maps Scaleway failed status' );
+
+$origDvWpdb = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class {
+	public string $prefix = 'wp_';
+	public int $insert_id = 0;
+	public array $rows = [];
+	public array $events = [];
+	public function prepare( string $q, ...$a ): string {
+		foreach ( $a as $v ) {
+			$rep = is_numeric( $v ) ? (string) $v : "'" . addslashes( (string) $v ) . "'";
+			$q   = preg_replace( '/%[dfs]/', $rep, $q, 1 );
+		}
+		return $q;
+	}
+	public function get_var( string $q ) { return 0; }
+	public function get_row( string $q = '', $output = 'OBJECT' ) {
+		if ( preg_match( '/WHERE\s+id\s*=\s*(\d+)/i', $q, $m ) && isset( $this->rows[ (int) $m[1] ] ) ) {
+			return $this->rows[ (int) $m[1] ];
+		}
+		if ( preg_match( "/WHERE\s+message_id\s*=\s*'([^']+)'/i", $q, $m ) ) {
+			foreach ( $this->rows as $r ) {
+				if ( ( $r['message_id'] ?? '' ) === $m[1] ) {
+					return $r;
+				}
+			}
+		}
+		return null;
+	}
+	public function get_results( string $q, $output = 'OBJECT' ): array {
+		if ( false !== strpos( $q, 'tracking_events' ) && preg_match( '/email_log_id\s*=\s*(\d+)/i', $q, $m ) ) {
+			$logId  = (int) $m[1];
+			$counts = [];
+			foreach ( $this->events as $ev ) {
+				if ( (int) $ev['email_log_id'] === $logId ) {
+					$et            = $ev['event_type'];
+					$counts[ $et ] = ( $counts[ $et ] ?? 0 ) + 1;
+				}
+			}
+			$out = [];
+			foreach ( $counts as $et => $cnt ) {
+				$out[] = [ 'event_type' => $et, 'cnt' => $cnt ];
+			}
+			return $out;
+		}
+		return [];
+	}
+	public function insert( string $table, array $data, $format = null ) {
+		$this->insert_id++;
+		$data['id'] = $this->insert_id;
+		if ( false !== strpos( $table, 'tracking_events' ) ) {
+			$this->events[] = $data;
+		} else {
+			$this->rows[ $this->insert_id ] = $data;
+		}
+		return 1;
+	}
+	public function update( string $table, array $data, array $where, $format = null, $where_format = null ) {
+		$id = (int) ( $where['id'] ?? 0 );
+		if ( $id > 0 && isset( $this->rows[ $id ] ) ) {
+			$this->rows[ $id ] = array_merge( $this->rows[ $id ], $data );
+		}
+		return 1;
+	}
+	public function query( string $q ) { return 0; }
+	public function get_charset_collate(): string { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
+};
+
+$dvBirdEmail                = new CoreSMTP\Logs\Email();
+$dvBirdEmail->subject       = 'Auto Verify Bird';
+$dvBirdEmail->mailer        = 'sparkpost';
+$dvBirdEmail->connection_id = $birdConnId;
+$dvBirdEmail->message_id    = 'em_auto_verify_1';
+$dvBirdEmail->status        = CoreSMTP\Logs\Email::STATUS_WAITING;
+$dvBirdEmail->date_sent     = gmdate( 'Y-m-d H:i:s', time() - 30 );
+$dvBirdEmail->save();
+
+$dvZohoEmail                = new CoreSMTP\Logs\Email();
+$dvZohoEmail->subject       = 'Settle Zoho';
+$dvZohoEmail->mailer        = 'zoho';
+$dvZohoEmail->message_id    = 'zoho_auto_1';
+$dvZohoEmail->status        = CoreSMTP\Logs\Email::STATUS_WAITING;
+$dvZohoEmail->date_sent     = gmdate( 'Y-m-d H:i:s', time() - 30 );
+$dvZohoEmail->save();
+
+$GLOBALS['cs_http_calls'] = [];
+$GLOBALS['cs_http_mock']  = static fn() => [
+	'response' => [ 'code' => 200 ],
+	'headers'  => [],
+	'body'     => '{"status":"delivered","delivered_count":1}',
+];
+$dvChanged = $dv->verify_pending_for_emails( [ $dvBirdEmail, $dvZohoEmail ] );
+assert_true(
+	$dvChanged
+		&& CoreSMTP\Logs\Email::STATUS_DELIVERED === $dvBirdEmail->status
+		&& CoreSMTP\Logs\Email::STATUS_SENT === $dvZohoEmail->status
+		&& 'https://eu1.platform.bird.com/v1/email/messages/em_auto_verify_1' === ( $GLOBALS['cs_http_calls'][0]['url'] ?? '' ),
+	'DeliveryVerification::verify_pending_for_emails auto-promotes Bird to Delivered and settles non-polled mailers to Sent'
+);
+
+$sgConnId = $cm->create_additional_connection( 'SendGrid 403 Test', [ 'mail' => [ 'mailer' => 'sendgrid' ], 'sendgrid' => [ 'api_key' => 'sg_test' ] ] );
+$dvSgEmail                = new CoreSMTP\Logs\Email();
+$dvSgEmail->subject       = 'SendGrid Fallback';
+$dvSgEmail->mailer        = 'sendgrid';
+$dvSgEmail->connection_id = $sgConnId;
+$dvSgEmail->message_id    = 'sg_msg_403';
+$dvSgEmail->status        = CoreSMTP\Logs\Email::STATUS_WAITING;
+$dvSgEmail->date_sent     = gmdate( 'Y-m-d H:i:s', time() - 30 );
+$dvSgEmail->save();
+$GLOBALS['cs_http_mock'] = static fn() => [ 'response' => [ 'code' => 403 ], 'headers' => [], 'body' => '{"errors":[{"message":"authorization required"}]}' ];
+$dv->verify_pending_for_emails( [ $dvSgEmail ] );
+assert_true(
+	CoreSMTP\Logs\Email::STATUS_SENT === $dvSgEmail->status,
+	'DeliveryVerification settles SendGrid 403 (no Activity API add-on) cleanly to Sent without error'
+);
+
+// Provider open/click engagement sync on recent Delivered email (idempotent across repeated polls).
+$GLOBALS['cs_http_mock'] = static fn() => [
+	'response' => [ 'code' => 200 ],
+	'headers'  => [],
+	'body'     => '{"status":"delivered","delivered_count":1,"open_count":2,"click_count":1}',
+];
+$dv->verify_pending_for_emails( [ $dvBirdEmail ], 3, true );
+$dv->verify_pending_for_emails( [ $dvBirdEmail ], 3, true );
+$birdCounts = CoreSMTP\Logs\Tracking\Tracking::get_counts_for_email( $dvBirdEmail->id );
+assert_true(
+	2 === $birdCounts['opens'] && 1 === $birdCounts['clicks'],
+	'DeliveryVerification syncs provider open/click telemetry into Email Log tracking idempotently'
+);
+
+$mjRes = $dv->interpret_status_payload( 'mailjet', [ 'Data' => [ [ 'Status' => 'clicked' ] ] ] );
+$rsRes = $dv->interpret_status_payload( 'resend', [ 'last_event' => 'opened' ] );
+assert_true(
+	CoreSMTP\Logs\Email::STATUS_DELIVERED === $mjRes['status']
+		&& 1 === $mjRes['clicks']
+		&& CoreSMTP\Logs\Email::STATUS_DELIVERED === $rsRes['status']
+		&& 1 === $rsRes['opens'],
+	'DeliveryVerification interprets provider opened/clicked statuses across Mailjet and Resend'
+);
 
 $wh = new CoreSMTP\Logs\Webhooks\Webhooks();
+$sgEvents = $wh->extract_events( 'sendgrid', [ [ 'event' => 'delivered', 'sg_message_id' => 'Gzcg7mYhSd2LN1DFWG8U4g.filterdrecv-123' ], [ 'event' => 'open', 'sg_message_id' => 'Gzcg7mYhSd2LN1DFWG8U4g.filterdrecv-123' ], [ 'event' => 'click', 'sg_message_id' => 'Gzcg7mYhSd2LN1DFWG8U4g.filterdrecv-123' ] ] );
+$birdWhEvents = $wh->extract_events( 'sparkpost', [ 'event' => 'outboundEmail.delivered', 'payload' => [ 'id' => 'em_wh_1', 'status' => 'delivered' ] ] );
+assert_true(
+	( $sgEvents[0]['message_id'] ?? '' ) === 'Gzcg7mYhSd2LN1DFWG8U4g'
+		&& ( $sgEvents[0]['status'] ?? 0 ) === CoreSMTP\Logs\Email::STATUS_DELIVERED
+		&& ( $sgEvents[1]['tracking_event'] ?? '' ) === CoreSMTP\Logs\Tracking\Tracking::EVENT_OPEN
+		&& ( $sgEvents[2]['tracking_event'] ?? '' ) === CoreSMTP\Logs\Tracking\Tracking::EVENT_CLICK
+		&& ( $birdWhEvents[0]['message_id'] ?? '' ) === 'em_wh_1'
+		&& ( $birdWhEvents[0]['status'] ?? 0 ) === CoreSMTP\Logs\Email::STATUS_DELIVERED,
+	'Webhooks parses SendGrid Event Webhook (delivered/open/click) and Bird events cleanly'
+);
+
+// End-to-end Webhook open/click persistence via handle_request().
+$whToken = CoreSMTP\Logs\Webhooks\Webhooks::get_webhook_token( 'resend' );
+$rsWhEmail                = new CoreSMTP\Logs\Email();
+$rsWhEmail->subject       = 'Resend Webhook Open/Click';
+$rsWhEmail->mailer        = 'resend';
+$rsWhEmail->message_id    = 're_wh_open_1';
+$rsWhEmail->status        = CoreSMTP\Logs\Email::STATUS_SENT;
+$rsWhEmail->date_sent     = gmdate( 'Y-m-d H:i:s' );
+$rsWhEmail->save();
+$wh->handle_request( new WP_REST_Request( [ 'mailer' => 'resend', 'token' => $whToken ], [ 'type' => 'email.opened', 'data' => [ 'email_id' => 're_wh_open_1' ] ] ) );
+$wh->handle_request( new WP_REST_Request( [ 'mailer' => 'resend', 'token' => $whToken ], [ 'type' => 'email.clicked', 'data' => [ 'email_id' => 're_wh_open_1' ] ] ) );
+$rsWhFresh  = CoreSMTP\Logs\Logs::get_email( $rsWhEmail->id );
+$rsWhCounts = CoreSMTP\Logs\Tracking\Tracking::get_counts_for_email( $rsWhEmail->id );
+assert_true(
+	$rsWhFresh && CoreSMTP\Logs\Email::STATUS_DELIVERED === $rsWhFresh->status && 1 === $rsWhCounts['opens'] && 1 === $rsWhCounts['clicks'],
+	'Webhooks::handle_request records provider open & click events and promotes Sent email to Delivered'
+);
+$GLOBALS['wpdb'] = $origDvWpdb;
 $opts->set( [ 'mailgun' => [ 'webhook_signing_key' => 'mg_sign_secret' ] ] );
 $ts  = (string) time();
 $tok = 'abc123';
@@ -1369,6 +1644,50 @@ assert_true(
 	&& ! isset( $extraRawAfter['resend'] ),
 	'RestController::reset_mailer resets Additional Connection credentials cleanly while keeping identity'
 );
+
+// Export Logs download token matches sanitize_key() & nonce verification without expired-link error.
+$origExportWpdb  = $GLOBALS['wpdb'];
+$GLOBALS['wpdb'] = new class {
+	public string $prefix = 'wp_';
+	public function prepare( string $q, ...$a ): string { return $q; }
+	public function get_var( string $q ) { return 1; }
+	public function get_results( string $q, $output = 'OBJECT' ): array {
+		return [
+			[
+				'id'         => 1,
+				'subject'    => 'Export Test Row',
+				'people'     => '{"from":"a@example.com","to":["b@example.com"]}',
+				'headers'    => '[]',
+				'status'     => 3,
+				'date_sent'  => '2026-12-07 10:00:00',
+				'mailer'     => 'sparkpost',
+				'error_text' => '',
+			],
+		];
+	}
+	public function get_charset_collate(): string { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
+};
+$exportResp = $rest->export_logs( new WP_REST_Request( [], [ 'format' => 'csv', 'fields' => [ 'id', 'subject', 'status' ] ] ) );
+$exportUrl  = (string) ( $exportResp->data['download_url'] ?? '' );
+parse_str( (string) parse_url( $exportUrl, PHP_URL_QUERY ), $exportQs );
+$exportToken = (string) ( $exportQs['core_smtp_download_export'] ?? '' );
+$exportNonce = (string) ( $exportQs['_wpnonce'] ?? '' );
+$sanitized   = strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', $exportToken ) );
+$transient   = get_transient( 'core_smtp_export_' . $sanitized );
+assert_true(
+	200 === $exportResp->status
+		&& '' !== $exportToken
+		&& $sanitized === $exportToken
+		&& false !== strpos( $exportUrl, '&_wpnonce=' )
+		&& $exportNonce === wp_create_nonce( 'core_smtp_download_export_' . $sanitized )
+		&& ! empty( $transient['path'] )
+		&& is_file( $transient['path'] ),
+	'RestController::export_logs issues lowercase download token matching sanitize_key() and valid download nonce'
+);
+if ( ! empty( $transient['path'] ) && is_file( $transient['path'] ) ) {
+	@unlink( $transient['path'] );
+}
+$GLOBALS['wpdb'] = $origExportWpdb;
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

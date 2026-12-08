@@ -106,6 +106,18 @@ abstract class AuthAbstract {
 	}
 
 	/**
+	 * Build an RFC 3986 percent-encoded OAuth authorization URL so nested `&` in redirect_uri are preserved.
+	 *
+	 * @param string               $base_url OAuth authorize endpoint.
+	 * @param array<string, mixed> $params   Query parameters.
+	 *
+	 * @return string
+	 */
+	protected function build_auth_url( string $base_url, array $params ): string {
+		return $base_url . '?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+	}
+
+	/**
 	 * Persist token payload safely (preserving existing refresh_token if omitted on refresh).
 	 *
 	 * @param array<string, mixed> $token_data Raw OAuth token response.

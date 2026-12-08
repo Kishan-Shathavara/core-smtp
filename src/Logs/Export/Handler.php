@@ -328,7 +328,7 @@ class Handler {
 			wp_send_json_error( [ 'message' => $result['error'] ] );
 		}
 
-		$token = wp_generate_password( 24, false, false );
+		$token = strtolower( wp_generate_password( 24, false, false ) );
 		set_transient(
 			'core_smtp_export_' . $token,
 			[

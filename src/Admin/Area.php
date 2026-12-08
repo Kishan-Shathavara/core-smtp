@@ -216,22 +216,94 @@ class Area {
 			exit;
 		}
 
-		// OAuth2 callback (`page=core-smtp&tab=auth&code=...&state=...`).
+		// OAuth2 callback (`page=core-smtp&tab=auth&code=...&state=...` or `error=...`).
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['tab'], $_GET['code'], $_GET['state'] ) && 'auth' === $_GET['tab'] ) {
-			$state_parts = explode( '|', sanitize_text_field( wp_unslash( $_GET['state'] ) ), 3 );
-			if ( 3 === count( $state_parts ) && wp_verify_nonce( $state_parts[1], 'core_smtp_oauth_' . $state_parts[0] ) ) {
-				$conn = core_smtp()->get_connections_manager()->get_connection( $state_parts[2], true );
-				$auth = Loader::get_auth( $state_parts[0], $conn );
-				if ( $auth ) {
-					$res = $auth->handle_callback( sanitize_text_field( wp_unslash( $_GET['code'] ) ) );
-					WP::add_admin_notice(
-						$res['ok'] ? __( 'OAuth authorization succeeded.', 'core-smtp' ) : (string) ( $res['error'] ?? __( 'OAuth failed.', 'core-smtp' ) ),
-						$res['ok'] ? WP::ADMIN_NOTICE_SUCCESS : WP::ADMIN_NOTICE_ERROR
-					);
-				}
+		if ( isset( $_GET['tab'] ) && 'auth' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$oauth = $this->process_oauth_callback( wp_unslash( $_GET ) );
+			if ( ! empty( $oauth['handled'] ) ) {
+				WP::add_admin_notice(
+					(string) $oauth['message'],
+					! empty( $oauth['ok'] ) ? WP::ADMIN_NOTICE_SUCCESS : WP::ADMIN_NOTICE_ERROR
+				);
+				wp_safe_redirect( WP::admin_url( 'admin.php?page=core-smtp-settings&tab=general' ) );
+				exit;
 			}
 		}
+	}
+
+	/**
+	 * Process an incoming OAuth2 authorization callback and store a one-time UI flash notice.
+	 *
+	 * @param array<string, mixed> $query Unslashed query parameters.
+	 *
+	 * @return array{handled: bool, ok: bool, provider: string, message: string}
+	 */
+	public function process_oauth_callback( array $query ): array {
+		$tab = isset( $query['tab'] ) ? sanitize_key( (string) $query['tab'] ) : '';
+		if ( 'auth' !== $tab ) {
+			return [ 'handled' => false, 'ok' => false, 'provider' => '', 'message' => '' ];
+		}
+
+		$save_flash = static function ( bool $ok, string $provider, string $message ): array {
+			$uid = get_current_user_id();
+			if ( $uid > 0 && function_exists( 'set_transient' ) ) {
+				set_transient(
+					'core_smtp_oauth_flash_' . $uid,
+					[
+						'ok'       => $ok,
+						'provider' => $provider,
+						'message'  => $message,
+					],
+					120
+				);
+			}
+			return [
+				'handled'  => true,
+				'ok'       => $ok,
+				'provider' => $provider,
+				'message'  => $message,
+			];
+		};
+
+		if ( ! empty( $query['error'] ) ) {
+			$err_desc = ! empty( $query['error_description'] )
+				? sanitize_text_field( (string) $query['error_description'] )
+				: sanitize_text_field( (string) $query['error'] );
+			return $save_flash(
+				false,
+				'',
+				sprintf( __( 'OAuth authorization was rejected: %s', 'core-smtp' ), $err_desc )
+			);
+		}
+
+		if ( empty( $query['code'] ) || empty( $query['state'] ) ) {
+			return [ 'handled' => false, 'ok' => false, 'provider' => '', 'message' => '' ];
+		}
+
+		$state_parts = explode( '|', sanitize_text_field( (string) $query['state'] ), 3 );
+		if ( 3 !== count( $state_parts ) || ! wp_verify_nonce( $state_parts[1], 'core_smtp_oauth_' . $state_parts[0] ) ) {
+			return $save_flash(
+				false,
+				'',
+				__( 'OAuth security verification failed or expired. Please click Authorize again.', 'core-smtp' )
+			);
+		}
+
+		$provider = sanitize_key( $state_parts[0] );
+		$conn_id  = sanitize_key( $state_parts[2] );
+		$conn     = core_smtp()->get_connections_manager()->get_connection( $conn_id, true );
+		$auth     = Loader::get_auth( $provider, $conn );
+		if ( ! $auth ) {
+			return $save_flash( false, $provider, __( 'Unknown OAuth provider.', 'core-smtp' ) );
+		}
+
+		$res = $auth->handle_callback( sanitize_text_field( (string) $query['code'] ) );
+		$msg = ! empty( $res['ok'] )
+			? __( 'OAuth authorization succeeded. You can now send emails.', 'core-smtp' )
+			: (string) ( $res['error'] ?? __( 'OAuth authorization failed.', 'core-smtp' ) );
+
+		return $save_flash( ! empty( $res['ok'] ), $provider, $msg );
 	}
 
 	/**

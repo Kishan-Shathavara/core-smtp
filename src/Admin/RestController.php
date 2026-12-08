@@ -188,12 +188,16 @@ class RestController {
 		$prev_end      = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
 		$prev_strt     = gmdate( 'Y-m-d', strtotime( '-' . ( ( $days * 2 ) - 1 ) . ' days' ) );
 
+		$recent = Logs::query( [ 'limit' => 6 ] )['items'];
+		if ( ! empty( $recent ) ) {
+			( new DeliveryVerification() )->verify_pending_for_emails( $recent );
+		}
+
 		$reports  = new Reports();
 		$totals   = $reports->get_totals( $start, $end );
 		$previous = $reports->get_totals( $prev_strt, $prev_end );
 		$series   = $reports->get_daily_series( $start, $end );
 		$sources  = $reports->get_by_initiator( $start, $end, 6 );
-		$recent   = Logs::query( [ 'limit' => 6 ] )['items'];
 		$failures = EmailSendingDebug::get_failed();
 
 		$recent_out = [];
@@ -459,6 +463,16 @@ class RestController {
 			$alerts_data[ 'alert_' . $ch ] = $grp;
 		}
 
+		$uid          = get_current_user_id();
+		$oauth_notice = null;
+		if ( $uid > 0 && function_exists( 'get_transient' ) ) {
+			$flash = get_transient( 'core_smtp_oauth_flash_' . $uid );
+			if ( is_array( $flash ) && ! empty( $flash['message'] ) ) {
+				$oauth_notice = $flash;
+				delete_transient( 'core_smtp_oauth_flash_' . $uid );
+			}
+		}
+
 		return [
 			'connection_id'     => $connection->get_id(),
 			'connection_name'   => $connection->get_name(),
@@ -467,6 +481,7 @@ class RestController {
 			'providers'         => $masked_provider,
 			'const_locked'      => $const_locked,
 			'oauth'             => $oauth_state,
+			'oauth_notice'      => $oauth_notice,
 			'ses_identities'    => $ses_identities,
 			'backup_connection' => $global->get_group( 'backup_connection' ),
 			'smart_routing'     => $global->get_group( 'smart_routing' ),
@@ -720,17 +735,24 @@ class RestController {
 		$status_p = $request->get_param( 'status' );
 		$status   = ( null !== $status_p && '' !== $status_p ) ? (int) $status_p : null;
 
-		$res = Logs::query(
-			[
-				'status'    => $status,
-				'search'    => sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) ),
-				'place'     => sanitize_key( (string) ( $request->get_param( 'place' ) ?: 'all' ) ),
-				'date_from' => sanitize_text_field( (string) ( $request->get_param( 'date_from' ) ?: '' ) ),
-				'date_to'   => sanitize_text_field( (string) ( $request->get_param( 'date_to' ) ?: '' ) ),
-				'limit'     => $per_page,
-				'offset'    => ( $page - 1 ) * $per_page,
-			]
-		);
+		$query_args = [
+			'status'    => $status,
+			'search'    => sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) ),
+			'place'     => sanitize_key( (string) ( $request->get_param( 'place' ) ?: 'all' ) ),
+			'date_from' => sanitize_text_field( (string) ( $request->get_param( 'date_from' ) ?: '' ) ),
+			'date_to'   => sanitize_text_field( (string) ( $request->get_param( 'date_to' ) ?: '' ) ),
+			'limit'     => $per_page,
+			'offset'    => ( $page - 1 ) * $per_page,
+		];
+		$res        = Logs::query( $query_args );
+
+		$force_sync = ! empty( $request->get_param( 'refresh_status' ) );
+		if ( ! empty( $res['items'] ) ) {
+			$changed = ( new DeliveryVerification() )->verify_pending_for_emails( $res['items'], $force_sync ? 5 : 3, $force_sync );
+			if ( $changed && null !== $status ) {
+				$res = Logs::query( $query_args );
+			}
+		}
 
 		$items = [];
 		foreach ( $res['items'] as $em ) {
@@ -759,6 +781,10 @@ class RestController {
 		$email = Logs::get_email( $id );
 		if ( ! $email ) {
 			return new \WP_REST_Response( [ 'error' => __( 'Email log not found.', 'core-smtp' ) ], 404 );
+		}
+
+		if ( in_array( $email->status, [ Email::STATUS_WAITING, Email::STATUS_SENT, Email::STATUS_DELIVERED ], true ) ) {
+			( new DeliveryVerification() )->verify_pending_for_emails( [ $email ], 1 );
 		}
 
 		$summary                = $this->serialize_log_summary( $email );
@@ -815,7 +841,7 @@ class RestController {
 
 	public function recheck_log( \WP_REST_Request $request ): \WP_REST_Response {
 		$id = (int) $request->get_param( 'id' );
-		( new DeliveryVerification() )->process( $id, 1 );
+		( new DeliveryVerification() )->recheck_now( $id );
 		return $this->get_log( $request );
 	}
 
@@ -940,7 +966,7 @@ class RestController {
 			return new \WP_REST_Response( [ 'ok' => false, 'error' => $res['error'] ?? __( 'Export failed.', 'core-smtp' ) ], 400 );
 		}
 
-		$token = wp_generate_password( 24, false, false );
+		$token = strtolower( wp_generate_password( 24, false, false ) );
 		set_transient(
 			'core_smtp_export_' . $token,
 			[
@@ -952,11 +978,12 @@ class RestController {
 		);
 		wp_schedule_single_event( time() + DAY_IN_SECONDS, 'core_smtp_export_cleanup_file', [ $res['path'] ] );
 
-		$download_url = html_entity_decode(
-			wp_nonce_url(
-				add_query_arg( 'core_smtp_download_export', $token, admin_url( 'admin.php?page=core-smtp-tools&tab=export' ) ),
-				'core_smtp_download_export_' . $token
-			)
+		$download_url = add_query_arg(
+			[
+				'core_smtp_download_export' => $token,
+				'_wpnonce'                  => wp_create_nonce( 'core_smtp_download_export_' . $token ),
+			],
+			admin_url( 'admin.php?page=core-smtp-tools&tab=export' )
 		);
 
 		return new \WP_REST_Response( [ 'ok' => true, 'count' => $res['count'], 'download_url' => $download_url ], 200 );
@@ -1312,20 +1339,22 @@ class RestController {
 	private function serialize_log_summary( Email $em ): array {
 		$counts = Tracking::get_counts_for_email( $em->id );
 		return [
-			'id'             => $em->id,
-			'subject'        => $em->subject,
-			'to'             => (array) ( $em->people['to'] ?? [] ),
-			'from'           => (string) ( $em->people['from'] ?? '' ),
-			'status'         => $em->status,
-			'status_label'   => $em->get_status_label(),
-			'mailer'         => $em->mailer,
-			'connection_id'  => $em->get_connection_id(),
-			'initiator_name' => $em->initiator_name,
-			'attachments'    => $em->attachments,
-			'opens'          => $counts['opens'],
-			'clicks'         => $counts['clicks'],
-			'date_sent'      => $em->date_sent,
-			'date_formatted' => WP::datetime_format( $em->date_sent ),
+			'id'                => $em->id,
+			'subject'           => $em->subject,
+			'to'                => (array) ( $em->people['to'] ?? [] ),
+			'from'              => (string) ( $em->people['from'] ?? '' ),
+			'status'            => $em->status,
+			'status_label'      => $em->get_status_label(),
+			'error_text'        => $em->error_text,
+			'mailer'            => $em->mailer,
+			'connection_id'     => $em->get_connection_id(),
+			'can_verify_status' => '' !== $em->message_id && DeliveryVerification::supports_mailer( $em->mailer ),
+			'initiator_name'    => $em->initiator_name,
+			'attachments'       => $em->attachments,
+			'opens'             => $counts['opens'],
+			'clicks'            => $counts['clicks'],
+			'date_sent'         => $em->date_sent,
+			'date_formatted'    => WP::datetime_format( $em->date_sent ),
 		];
 	}
 

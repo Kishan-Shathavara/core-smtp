@@ -12,6 +12,7 @@ use CoreSMTP\Helpers\Helpers;
 use CoreSMTP\Logs\Email;
 use CoreSMTP\Logs\Logs;
 use CoreSMTP\Logs\Suppression\Suppression;
+use CoreSMTP\Logs\Tracking\Tracking;
 use CoreSMTP\Options;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -33,6 +34,7 @@ class Webhooks {
 		'mailgun',
 		'smtpcom',
 		'brevo',
+		'sendgrid',
 		'postmark',
 		'sparkpost',
 		'smtp2go',
@@ -101,7 +103,7 @@ class Webhooks {
 
 		$events = $this->extract_events( $mailer, $payload );
 		foreach ( $events as $ev ) {
-			$this->apply_event( $ev['message_id'], $ev['status'], $ev['error'], $mailer );
+			$this->apply_event( $ev['message_id'], $ev['status'], $ev['error'], $mailer, (string) ( $ev['tracking_event'] ?? '' ) );
 		}
 
 		return new \WP_REST_Response( [ 'ok' => true, 'processed' => count( $events ) ], 200 );
@@ -181,6 +183,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( in_array( $type, [ 'opened', 'open' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( in_array( $type, [ 'clicked', 'click' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( 'bounced' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['Reason'] ?? 'Bounced' ) ];
 					}
@@ -194,6 +200,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'opened' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'clicked' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( 'failed' === $type && ( $ev['severity'] ?? '' ) === 'permanent' ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['delivery-status']['message'] ?? 'Permanent failure' ) ];
 					}
@@ -206,6 +216,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'delivered' === $label ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( in_array( $label, [ 'open', 'opened' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( in_array( $label, [ 'click', 'clicked' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( 'bounce' === $label ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['reason'] ?? 'Bounced' ) ];
 					}
@@ -213,13 +227,38 @@ class Webhooks {
 				break;
 
 			case 'brevo':
-				$type   = (string) ( $payload['event'] ?? '' );
+				$type   = strtolower( (string) ( $payload['event'] ?? '' ) );
 				$msg_id = (string) ( $payload['message-id'] ?? '' );
 				if ( '' !== $msg_id ) {
 					if ( 'delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( in_array( $type, [ 'opened', 'unique_opened', 'first_opening', 'proxy_open' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( in_array( $type, [ 'click', 'clicks', 'unique_click' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( in_array( $type, [ 'hard_bounce', 'soft_bounce', 'blocked', 'invalid_email' ], true ) ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['reason'] ?? $type ) ];
+					}
+				}
+				break;
+
+			case 'sendgrid':
+				$list = wp_is_numeric_array( $payload ) ? $payload : [ $payload ];
+				foreach ( $list as $ev ) {
+					$type  = strtolower( (string) ( $ev['event'] ?? '' ) );
+					$sg_id = (string) ( $ev['sg_message_id'] ?? '' );
+					if ( '' === $sg_id ) {
+						continue;
+					}
+					$msg_id = explode( '.filter', $sg_id )[0];
+					if ( 'delivered' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'open' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'click' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
+					} elseif ( in_array( $type, [ 'bounce', 'dropped', 'blocked' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['reason'] ?? $ev['response'] ?? $type ) ];
 					}
 				}
 				break;
@@ -230,6 +269,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'Delivery' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'Open' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'Click' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( 'Bounce' === $type && ( $payload['Type'] ?? '' ) === 'HardBounce' ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['Description'] ?? 'Hard bounce' ) ];
 					}
@@ -239,16 +282,39 @@ class Webhooks {
 			case 'sparkpost':
 				$list = wp_is_numeric_array( $payload ) ? $payload : [ $payload ];
 				foreach ( $list as $item ) {
-					$ev     = $item['msys']['message_event'] ?? [];
-					$type   = (string) ( $ev['type'] ?? '' );
-					$msg_id = (string) ( $ev['transmission_id'] ?? '' );
-					if ( '' === $msg_id ) {
+					$sp_ev = $item['msys']['message_event'] ?? $item['msys']['track_event'] ?? null;
+					if ( ! empty( $sp_ev ) ) {
+						$type   = strtolower( (string) ( $sp_ev['type'] ?? '' ) );
+						$msg_id = (string) ( $sp_ev['transmission_id'] ?? '' );
+						if ( '' === $msg_id ) {
+							continue;
+						}
+						if ( 'delivery' === $type ) {
+							$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+						} elseif ( in_array( $type, [ 'open', 'initial_open' ], true ) ) {
+							$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+						} elseif ( 'click' === $type ) {
+							$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
+						} elseif ( in_array( $type, [ 'bounce', 'out_of_band', 'policy_rejection', 'generation_failure', 'generation_rejection' ], true ) ) {
+							$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $sp_ev['raw_reason'] ?? $type ) ];
+						}
 						continue;
 					}
-					if ( 'delivery' === $type ) {
-						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
-					} elseif ( in_array( $type, [ 'bounce', 'out_of_band', 'policy_rejection', 'generation_failure', 'generation_rejection' ], true ) ) {
-						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['raw_reason'] ?? $type ) ];
+
+					// Bird Email webhook payload.
+					$bird_ev     = $item['payload'] ?? $item['data'] ?? $item;
+					$bird_msg_id = (string) ( $bird_ev['message_id'] ?? $bird_ev['id'] ?? $item['id'] ?? '' );
+					$bird_type   = strtolower( (string) ( $item['event'] ?? $item['type'] ?? $bird_ev['status'] ?? '' ) );
+					if ( '' !== $bird_msg_id ) {
+						if ( false !== strpos( $bird_type, 'delivered' ) ) {
+							$events[] = [ 'message_id' => $bird_msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+						} elseif ( preg_match( '/opened|open$/', $bird_type ) ) {
+							$events[] = [ 'message_id' => $bird_msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+						} elseif ( preg_match( '/clicked|click$/', $bird_type ) ) {
+							$events[] = [ 'message_id' => $bird_msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
+						} elseif ( preg_match( '/bounced|failed|rejected|undeliverable/', $bird_type ) ) {
+							$events[] = [ 'message_id' => $bird_msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $bird_ev['error']['message'] ?? $bird_ev['reason'] ?? $bird_type ) ];
+						}
 					}
 				}
 				break;
@@ -259,6 +325,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( in_array( $type, [ 'open', 'opened' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( in_array( $type, [ 'click', 'clicked' ], true ) ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( in_array( $type, [ 'bounce', 'reject' ], true ) ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['message'] ?? $type ) ];
 					}
@@ -275,6 +345,10 @@ class Webhooks {
 					}
 					if ( 'sent' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'open' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'click' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( in_array( $type, [ 'bounce', 'blocked' ], true ) ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['error'] ?? $ev['comment'] ?? $type ) ];
 					}
@@ -287,6 +361,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'activity.delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'activity.opened' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'activity.clicked' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( 'activity.hard_bounced' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['data']['morph']['reason'] ?? 'Hard bounced' ) ];
 					}
@@ -299,13 +377,17 @@ class Webhooks {
 					$raw = Helpers::json_decode_safe( $raw ) ?? [];
 				}
 				foreach ( (array) $raw as $ev ) {
-					$type   = (string) ( $ev['event'] ?? '' );
+					$type   = strtolower( (string) ( $ev['event'] ?? '' ) );
 					$msg_id = (string) ( $ev['_id'] ?? '' );
 					if ( '' === $msg_id ) {
 						continue;
 					}
 					if ( 'delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'open' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'click' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( in_array( $type, [ 'hard_bounce', 'reject' ], true ) ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $ev['msg']['diag'] ?? $type ) ];
 					}
@@ -318,6 +400,10 @@ class Webhooks {
 				if ( '' !== $msg_id ) {
 					if ( 'email.delivered' === $type ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '' ];
+					} elseif ( 'email.opened' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_OPEN ];
+					} elseif ( 'email.clicked' === $type ) {
+						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_DELIVERED, 'error' => '', 'tracking_event' => Tracking::EVENT_CLICK ];
 					} elseif ( in_array( $type, [ 'email.failed', 'email.bounced' ], true ) ) {
 						$events[] = [ 'message_id' => $msg_id, 'status' => Email::STATUS_UNSENT, 'error' => (string) ( $payload['data']['bounce']['message'] ?? $type ) ];
 					}
@@ -331,14 +417,20 @@ class Webhooks {
 	/**
 	 * Update matching email log entry and trigger hard-bounce alert on failure.
 	 *
-	 * @param string $message_id Provider message ID.
-	 * @param int    $status     Target Email::STATUS_* value.
-	 * @param string $error      Optional error text.
-	 * @param string $mailer     Mailer slug.
+	 * @param string $message_id     Provider message ID.
+	 * @param int    $status         Target Email::STATUS_* value.
+	 * @param string $error          Optional error text.
+	 * @param string $mailer         Mailer slug.
+	 * @param string $tracking_event Optional Tracking::EVENT_* (`open-email` or `click-link`).
 	 */
-	private function apply_event( string $message_id, int $status, string $error, string $mailer ): void {
+	private function apply_event( string $message_id, int $status, string $error, string $mailer, string $tracking_event = '' ): void {
 		$email = Logs::get_email_by_message_id( $message_id );
 		if ( ! $email ) {
+			return;
+		}
+
+		if ( '' !== $tracking_event ) {
+			( new Tracking() )->record_event( $email->id, $tracking_event, 0 );
 			return;
 		}
 

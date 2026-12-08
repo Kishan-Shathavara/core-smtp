@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 const SIZES = {
 	xs: 'w-6 h-6 rounded-md',
@@ -8,36 +8,36 @@ const SIZES = {
 };
 
 const ICON_SIZES = {
-	xs: 'w-3.5 h-3.5',
-	sm: 'w-4 h-4',
-	md: 'w-5 h-5',
-	lg: 'w-6 h-6',
+	xs: 'w-4 h-4',
+	sm: 'w-5 h-5',
+	md: 'w-6 h-6',
+	lg: 'w-7 h-7',
 };
 
 const BRANDS = {
 	mail: { bg: 'bg-slate-100 text-slate-700 border-slate-200', title: 'PHP Mail' },
 	'wp-mail-external': { bg: 'bg-sky-50 text-sky-700 border-sky-200', title: 'External wp_mail()' },
 	smtp: { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', title: 'SMTP Relay' },
-	sendlayer: { bg: 'bg-sky-50 text-sky-600 border-sky-200', title: 'SendLayer' },
-	smtpcom: { bg: 'bg-orange-50 text-orange-600 border-orange-200', title: 'SMTP.com' },
-	brevo: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', title: 'Brevo' },
-	amazonses: { bg: 'bg-amber-50 text-amber-600 border-amber-200', title: 'Amazon SES' },
-	gmail: { bg: 'bg-red-50 text-red-600 border-red-200', title: 'Google Workspace' },
-	outlook: { bg: 'bg-blue-50 text-blue-600 border-blue-200', title: 'Microsoft 365' },
-	mailgun: { bg: 'bg-rose-50 text-rose-600 border-rose-200', title: 'Mailgun' },
-	sendgrid: { bg: 'bg-cyan-50 text-cyan-600 border-cyan-200', title: 'SendGrid' },
-	postmark: { bg: 'bg-yellow-50 text-yellow-700 border-yellow-200', title: 'Postmark' },
-	sparkpost: { bg: 'bg-orange-50 text-orange-600 border-orange-200', title: 'SparkPost' },
-	zoho: { bg: 'bg-blue-50 text-indigo-600 border-indigo-200', title: 'Zoho Mail' },
-	mailersend: { bg: 'bg-violet-50 text-violet-600 border-violet-200', title: 'MailerSend' },
-	mailjet: { bg: 'bg-amber-50 text-amber-600 border-amber-200', title: 'Mailjet' },
-	mandrill: { bg: 'bg-slate-900 text-amber-400 border-slate-800', title: 'Mandrill' },
-	resend: { bg: 'bg-slate-950 text-white border-slate-800', title: 'Resend' },
-	elasticemail: { bg: 'bg-teal-50 text-teal-600 border-teal-200', title: 'Elastic Email' },
-	smtp2go: { bg: 'bg-emerald-50 text-emerald-600 border-emerald-200', title: 'SMTP2GO' },
-	zeptomail: { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', title: 'ZeptoMail' },
-	mailtrap: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', title: 'Mailtrap' },
-	scaleway: { bg: 'bg-purple-50 text-purple-700 border-purple-200', title: 'Scaleway TEM' },
+	sendlayer: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'sendlayer.webp', title: 'SendLayer' },
+	smtpcom: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'smtpcom.webp', title: 'SMTP.com' },
+	brevo: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'brevo.webp', title: 'Brevo' },
+	amazonses: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'amazonses.webp', title: 'Amazon SES' },
+	gmail: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'gmail.webp', title: 'Google Workspace' },
+	outlook: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'outlook.webp', title: 'Microsoft 365' },
+	mailgun: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'mailgun.webp', title: 'Mailgun (Sinch)' },
+	sendgrid: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'sendgrid.webp', title: 'SendGrid (Twilio)' },
+	postmark: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'postmark.webp', title: 'Postmark (ActiveCampaign)' },
+	sparkpost: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'sparkpost.svg', title: 'SparkPost (Bird Email)' },
+	zoho: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'zoho.webp', title: 'Zoho Mail' },
+	mailersend: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'mailersend.svg', title: 'MailerSend (MailerLite)' },
+	mailjet: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'mailjet.webp', title: 'Mailjet (Sinch)' },
+	mandrill: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'mandrill.webp', title: 'Mandrill (Mailchimp)' },
+	resend: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'resend.webp', title: 'Resend' },
+	elasticemail: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'elasticemail.webp', title: 'Elastic Email' },
+	smtp2go: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'smtp2go.webp', title: 'SMTP2GO' },
+	zeptomail: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'zeptomail.webp', title: 'ZeptoMail (Zoho)' },
+	mailtrap: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'mailtrap.webp', title: 'Mailtrap' },
+	scaleway: { bg: 'core-smtp-logo-tile bg-white border-zinc-200/90', file: 'scaleway.webp', title: 'Scaleway TEM' },
 };
 
 function BrandGlyph({ slug, className }) {
@@ -219,13 +219,29 @@ function BrandGlyph({ slug, className }) {
 }
 
 export default function MailerLogo({ slug = 'mail', size = 'md', className = '' }) {
+	const [imgFailed, setImgFailed] = useState(false);
 	const meta = BRANDS[slug] || BRANDS.mail;
+	const pluginUrl = (typeof window !== 'undefined' && window.coreSmtpApp?.pluginUrl) || '';
+	const iconCls = ICON_SIZES[size] || ICON_SIZES.md;
+
 	return (
 		<span
 			title={meta.title}
-			className={`inline-flex items-center justify-center shrink-0 border ${SIZES[size] || SIZES.md} ${meta.bg} ${className}`}
+			className={`inline-flex items-center justify-center shrink-0 border overflow-hidden ${SIZES[size] || SIZES.md} ${meta.bg} ${className}`}
 		>
-			<BrandGlyph slug={slug} className={ICON_SIZES[size] || ICON_SIZES.md} />
+			{meta.file && pluginUrl && !imgFailed ? (
+				<img
+					src={`${pluginUrl}assets/images/mailers/${meta.file}`}
+					alt=""
+					aria-hidden="true"
+					loading="lazy"
+					decoding="async"
+					onError={() => setImgFailed(true)}
+					className={`${iconCls} object-contain rounded-[3px]`}
+				/>
+			) : (
+				<BrandGlyph slug={slug} className={iconCls} />
+			)}
 		</span>
 	);
 }

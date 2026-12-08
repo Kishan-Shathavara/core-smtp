@@ -118,10 +118,16 @@ class Preflight {
 				$headers['X-Postmark-Server-Token'] = (string) $opts->get( 'postmark', 'server_api_token', '' );
 				break;
 			case 'sparkpost':
-				$region  = strtoupper( (string) $opts->get( 'sparkpost', 'region', 'US' ) );
-				$base    = 'EU' === $region ? 'https://api.eu.sparkpost.com/api/v1' : 'https://api.sparkpost.com/api/v1';
-				$url     = $base . '/account';
-				$headers['Authorization'] = (string) $opts->get( 'sparkpost', 'api_key', '' );
+				$sp_key = trim( (string) $opts->get( 'sparkpost', 'api_key', '' ) );
+				$region = strtoupper( (string) $opts->get( 'sparkpost', 'region', 'US' ) );
+				if ( SparkPost\Mailer::is_bird_key( $sp_key ) ) {
+					$url                      = SparkPost\Mailer::get_bird_base_url( $sp_key, $region ) . '/email/messages';
+					$headers['Authorization'] = 'Bearer ' . $sp_key;
+				} else {
+					$base                     = 'EU' === $region ? 'https://api.eu.sparkpost.com/api/v1' : 'https://api.sparkpost.com/api/v1';
+					$url                      = $base . '/account';
+					$headers['Authorization'] = $sp_key;
+				}
 				break;
 			case 'mailersend':
 				$url     = 'https://api.mailersend.com/v1/api-quota';
@@ -181,7 +187,7 @@ class Preflight {
 		}
 
 		$data = Helpers::json_decode_safe( wp_remote_retrieve_body( $resp ) ) ?? [];
-		$msg  = (string) ( $data['message'] ?? $data['Message'] ?? $data['Error'] ?? sprintf( __( 'Credential check failed (HTTP %d).', 'core-smtp' ), $code ) );
+		$msg  = (string) ( $data['message'] ?? $data['Message'] ?? $data['Error'] ?? $data['error']['message'] ?? $data['errors'][0]['message'] ?? sprintf( __( 'Credential check failed (HTTP %d).', 'core-smtp' ), $code ) );
 
 		return [ 'ok' => false, 'code' => 'auth_failed', 'message' => $msg, 'warnings' => [] ];
 	}

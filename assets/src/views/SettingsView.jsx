@@ -51,6 +51,9 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 		try {
 			const res = await apiRequest(`/admin/settings?connection_id=${encodeURIComponent(cid)}`);
 			setSettings(res);
+			if (res?.oauth_notice?.message) {
+				notify(res.oauth_notice.message, res.oauth_notice.ok ? 'success' : 'error');
+			}
 		} catch (e) {
 			notify(e.message, 'error');
 		} finally {
@@ -444,20 +447,30 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 													<Copy className="w-3.5 h-3.5" />
 												</Button>
 											</div>
-											<div className="flex items-center gap-2">
+											<div className="flex flex-wrap items-center gap-2">
 												{settings.oauth[currentMailer].connected ? (
 													<>
 														<span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
 															OAuth Connected
 														</span>
+														{settings.oauth[currentMailer].user_details?.email && (
+															<span className="text-xs text-slate-600 font-medium">
+																{settings.oauth[currentMailer].user_details.email}
+															</span>
+														)}
 														<Button size="sm" variant="secondary" onClick={() => disconnectOAuth(currentMailer)}>
 															Disconnect
 														</Button>
 													</>
 												) : settings.oauth[currentMailer].auth_url ? (
-													<Button variant="primary" size="md" href={settings.oauth[currentMailer].auth_url}>
-														Authorize {currentProviderObj.title}
-													</Button>
+													<div className="flex flex-wrap items-center gap-2.5">
+														<Button variant="primary" size="md" href={settings.oauth[currentMailer].auth_url}>
+															Authorize {currentProviderObj.title}
+														</Button>
+														<span className="text-xs text-amber-700 font-medium">
+															Authorization required before sending emails. Save credentials first if edited above.
+														</span>
+													</div>
 												) : (
 													<span className="text-xs text-slate-500">
 														Save your Client ID and Client Secret first to generate the OAuth authorization link.

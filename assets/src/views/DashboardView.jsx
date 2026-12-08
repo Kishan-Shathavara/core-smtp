@@ -594,7 +594,11 @@ export default function DashboardView({ onNavigate, onInspectLog, notify }) {
 													{(row.to || []).join(', ') || '—'}
 												</td>
 												<td className="py-3 px-3">
-													<StatusBadge status={row.status} label={row.status_label} />
+													<StatusBadge
+														status={row.status}
+														label={row.status_label}
+														title={Number(row.status) === 0 ? row.error_text || 'Mail sending failed' : undefined}
+													/>
 												</td>
 												<td className="py-3 px-6 text-zinc-500 text-xs tabular-nums whitespace-nowrap">
 													{row.date_formatted || row.date_sent}

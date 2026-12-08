@@ -78,7 +78,7 @@ export function Button({
 	);
 }
 
-export function StatusBadge({ status, label }) {
+export function StatusBadge({ status, label, title }) {
 	const map = {
 		3: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
 		1: 'bg-violet-50 text-violet-700 border-violet-200/80',
@@ -96,7 +96,10 @@ export function StatusBadge({ status, label }) {
 	const cls = map[Number(status)] || map[4];
 	const dotCls = dot[Number(status)] || dot[4];
 	return (
-		<span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
+		<span
+			title={title || undefined}
+			className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}${title ? ' cursor-help' : ''}`}
+		>
 			<span className={`w-1.5 h-1.5 rounded-full ${dotCls}`} />
 			{label}
 		</span>
