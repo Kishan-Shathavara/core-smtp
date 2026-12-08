@@ -49,7 +49,17 @@ jobs:
       - name: Run frontend JS & SSR tests
         run: npm test
 
+      - name: Fetch WordPress PHPMailer for PHP test suite
+        run: |
+          mkdir -p "${{ runner.temp }}/wp/wp-includes/PHPMailer"
+          for f in PHPMailer.php SMTP.php Exception.php; do
+            curl -fsSL "https://raw.githubusercontent.com/WordPress/WordPress/master/wp-includes/PHPMailer/${f}" \
+              -o "${{ runner.temp }}/wp/wp-includes/PHPMailer/${f}"
+          done
+
       - name: Run PHP unit tests
+        env:
+          WP_ROOT: ${{ runner.temp }}/wp
         run: php tests/run-tests.php
 
       - name: Run WPCS & security audit

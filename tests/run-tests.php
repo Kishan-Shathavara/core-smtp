@@ -31,11 +31,29 @@ if ( ! defined( 'MONTH_IN_SECONDS' ) )  { define( 'MONTH_IN_SECONDS', 2592000 );
 if ( ! defined( 'ARRAY_A' ) )           { define( 'ARRAY_A', 'ARRAY_A' ); }
 if ( ! defined( 'OBJECT' ) )            { define( 'OBJECT', 'OBJECT' ); }
 
-// Load real WordPress PHPMailer from the host WP installation.
-$wpRoot = dirname( __DIR__, 4 );
-require_once $wpRoot . '/wp-includes/PHPMailer/PHPMailer.php';
-require_once $wpRoot . '/wp-includes/PHPMailer/SMTP.php';
-require_once $wpRoot . '/wp-includes/PHPMailer/Exception.php';
+// Load real WordPress PHPMailer from WP_ROOT env var, host WP installation, or CI fallback path.
+$wpRootCandidates = array_filter(
+	[
+		getenv( 'WP_ROOT' ) ?: '',
+		dirname( __DIR__, 4 ),
+		sys_get_temp_dir() . '/core-smtp-wp',
+	]
+);
+$phpMailerDir = '';
+foreach ( $wpRootCandidates as $candidate ) {
+	$candidateDir = rtrim( $candidate, '/\\' ) . '/wp-includes/PHPMailer';
+	if ( is_file( $candidateDir . '/PHPMailer.php' ) ) {
+		$phpMailerDir = $candidateDir;
+		break;
+	}
+}
+if ( '' === $phpMailerDir ) {
+	fwrite( STDERR, "Unable to locate WordPress PHPMailer. Set WP_ROOT to a directory containing wp-includes/PHPMailer/.\n" );
+	exit( 1 );
+}
+require_once $phpMailerDir . '/PHPMailer.php';
+require_once $phpMailerDir . '/SMTP.php';
+require_once $phpMailerDir . '/Exception.php';
 
 // Minimal deterministic WordPress test harness shims.
 $GLOBALS['cs_options']    = [ 'admin_email' => 'admin@example.com', 'blogname' => 'Test Site' ];
