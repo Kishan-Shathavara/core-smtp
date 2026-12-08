@@ -4,7 +4,7 @@
 
 Core SMTP routes all WordPress `wp_mail()` traffic through reliable SMTP or transactional email APIs with **zero license keys, zero external OAuth/telemetry proxy servers, and zero third-party upsells**.
 
-- **Version:** `5.1.0`
+- **Version:** `5.2.0`
 - **Requires WordPress:** `6.0+` (Multisite & WordPress Abilities API ready)
 - **Requires PHP:** `8.0+` (tested across PHP `8.3`, `8.4`, and `8.5`)
 - **License:** [GPL-2.0-or-later](LICENSE)

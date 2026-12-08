@@ -17,21 +17,23 @@ export default function DeveloperSection() {
 	};
 
 	return (
-		<section id="developer" className="py-20 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40">
+		<section id="developer" className="scroll-mt-20 py-14 sm:py-20 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 				<div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-					<div className="lg:col-span-5 space-y-5">
-						<span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80">
-							Security &amp; Developer Ergonomics
-						</span>
-						<h2 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 m-0">
-							Hardened Architecture &amp; Automation Interfaces
-						</h2>
-						<p className="text-zinc-600 dark:text-zinc-400 m-0 text-sm leading-relaxed">
-							Built for production WordPress sites, Multisite networks, and CI-driven deployments—zero third-party tracking proxies, strict WordPress security hardening, and clean PHP 8.3–8.5 compatibility.
-						</p>
+					<div className="lg:col-span-5 flex flex-col gap-6">
+						<div className="flex flex-col gap-3">
+							<span className="inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80">
+								Security &amp; Developer Ergonomics
+							</span>
+							<h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+								Hardened Architecture &amp; Automation Interfaces
+							</h2>
+							<p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
+								Built for production WordPress sites, Multisite networks, and CI-driven deployments—zero third-party tracking proxies, strict WordPress security hardening, and clean PHP 8.3–8.5 compatibility.
+							</p>
+						</div>
 
-						<div className="space-y-3">
+						<div className="flex flex-col gap-3">
 							{[
 								{
 									icon: Lock,
@@ -79,7 +81,7 @@ export default function DeveloperSection() {
 											setTab(k);
 											setCopied(false);
 										}}
-										className={`px-3 py-1.5 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+										className={`px-3 py-2 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
 											tab === k
 												? 'bg-violet-600 text-white'
 												: 'bg-transparent text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'
@@ -92,7 +94,7 @@ export default function DeveloperSection() {
 							<button
 								type="button"
 								onClick={copyCode}
-								className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 cursor-pointer"
+								className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 cursor-pointer"
 							>
 								{copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
 								{copied ? 'Copied' : 'Copy'}

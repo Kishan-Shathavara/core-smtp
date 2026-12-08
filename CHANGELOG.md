@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [5.2.0] — 2026-12-08 — Mailer API Setup Guides, Responsive SPA Redesign, Admin UI Polish & CI/CD Workflows
+
+### Added
+- **Interactive Mailer Credential & API Setup Guides (Plugin + Showcase SPA)** ([`mailerSetupGuides.js`](assets/src/data/mailerSetupGuides.js), [`MailerSetupGuide.jsx`](assets/src/components/MailerSetupGuide.jsx), [`SettingsView.jsx`](assets/src/views/SettingsView.jsx), [`WizardView.jsx`](assets/src/views/WizardView.jsx), [`DocsView.jsx`](assets/src/views/DocsView.jsx), [`MailerExplorer.jsx`](showcase/src/components/MailerExplorer.jsx)):
+  - Added collapsible setup instructions, exact **API Used** platform/endpoint badges (including Bird Open Platform vs. legacy SparkPost, Microsoft Graph v1.0, Mailchimp Transactional Mandrill, Zoho ZeptoMail v1.1 vs. Zoho Mail OAuth2, and Mailtrap Live vs. Sandbox APIs), tips, and direct external developer console links across all **22** mailers.
+- **GitHub Actions CI/CD & Standalone Test Runner Support** ([`release-plugin.yml`](.github/workflows/release-plugin.yml), [`deploy-showcase.yml`](.github/workflows/deploy-showcase.yml), [`run-tests.php`](tests/run-tests.php)):
+  - Added Node.js 24-native workflows to run JS/SSR tests, fetch WordPress `PHPMailer` for standalone PHP CI runs (`WP_ROOT` lookup), run all 130 PHP tests and 492 WPCS checks, package `core-smtp-<version>.zip`, publish GitHub Releases with dynamic installation notes, and deploy Showcase SPA (`docs/`) to GitHub Pages.
+
+### Changed & Fixed
+- **Admin UI Button Contrast & Documentation Navigation** ([`UI.jsx`](assets/src/components/UI.jsx), [`styles.css`](assets/src/styles.css), [`SettingsView.jsx`](assets/src/views/SettingsView.jsx), [`DocsView.jsx`](assets/src/views/DocsView.jsx)):
+  - Added bordered surface styling for `ghost` buttons, introduced a dedicated `dangerOutline` variant for rose-tinted actions (**Reset Mailer**, **Remove**, Smart Routing delete), and framed the Setup Guide toggle pill.
+  - Replaced the wrapping Documentation tab bar with a clean 6-column single-row chapter strip matching sidebar labels and widened search placeholder fit.
+- **Showcase SPA Redesign & Responsive UAT Fixes** ([`App.jsx`](showcase/src/App.jsx), [`AdminTour.jsx`](showcase/src/components/AdminTour.jsx), [`MailerExplorer.jsx`](showcase/src/components/MailerExplorer.jsx), [`PipelineSimulator.jsx`](showcase/src/components/PipelineSimulator.jsx), [`DeveloperSection.jsx`](showcase/src/components/DeveloperSection.jsx), [`showcaseData.js`](showcase/src/data/showcaseData.js)):
+  - Redesigned the Hero with a 3-mode interactive dark glass preview stage and unified 5-KPI border ribbon, moved **7 Real-Time Failure & Bounce Alert Channels** and **Ready to Upgrade WordPress Email Delivery?** into distinct full-width edge-to-edge bands, upgraded Header & Footer colors, and added `scroll-mt-20` anchor offsets.
+  - Replaced horizontal tab scrolling in Admin Workspace Tour on mobile/tablet with an expandable 9-screen grid deck + carousel capsule dots, added stacked mobile log cards in Pipeline Simulator, wrapped `API Used` mono URLs cleanly in modals, converted Tailwind v4 `space-y-*` + `m-0` collisions to `flex flex-col gap-*`, updated Amazon SES & Outlook statuses to **Card Check Needed**, and sorted **Tested & Working** mailers first.
+
+---
+
 ## [5.1.0] — 2026-12-08 — Delivery Telemetry, Bird Email, Mailer Fixes & Public Showcase SPA
 
 ### Added

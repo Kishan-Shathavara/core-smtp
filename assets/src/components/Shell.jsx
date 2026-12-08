@@ -89,7 +89,7 @@ function SidebarContent({ activeView, activeSubTab, onNavigate, bootstrap, onSel
 						<div className="flex items-center gap-2">
 							<span className="text-[15px] font-bold tracking-tight text-zinc-950 truncate">Core SMTP</span>
 							<span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200/80 tabular-nums">
-								v{bootstrap?.version || '5.1.0'}
+								v{bootstrap?.version || '5.2.0'}
 							</span>
 						</div>
 						<p className="text-xs text-zinc-500 m-0 truncate">{bootstrap?.site_domain || 'WordPress Mail Engine'}</p>
@@ -237,7 +237,7 @@ export default function Shell({ activeView, activeSubTab, onNavigate, bootstrap,
 								<div className="flex items-center gap-2">
 									<span className="text-[15px] font-bold tracking-tight text-zinc-950">Core SMTP</span>
 									<span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200/80 tabular-nums">
-										v{bootstrap?.version || '5.1.0'}
+										v{bootstrap?.version || '5.2.0'}
 									</span>
 								</div>
 								<p className="text-xs text-zinc-500 m-0">{bootstrap?.site_domain || 'WordPress Mail Engine'}</p>

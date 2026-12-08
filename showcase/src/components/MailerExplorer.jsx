@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, CheckCircle2, Webhook, Server, Mail, X, Copy, Check, FlaskConical, AlertCircle, Clock, KeyRound, ExternalLink, Info } from 'lucide-react';
 import { MAILERS } from '../data/showcaseData';
 import { MAILER_SETUP_GUIDES } from '../../../assets/src/data/mailerSetupGuides';
@@ -47,6 +47,15 @@ export default function MailerExplorer() {
 	const [selected, setSelected] = useState(null);
 	const [copied, setCopied] = useState(false);
 
+	useEffect(() => {
+		if (!selected || typeof document === 'undefined') return undefined;
+		const onKeyDown = (e) => {
+			if (e.key === 'Escape') setSelected(null);
+		};
+		document.addEventListener('keydown', onKeyDown);
+		return () => document.removeEventListener('keydown', onKeyDown);
+	}, [selected]);
+
 	const verifiedCount = MAILERS.filter((m) => m.testing?.kind === 'verified').length;
 	const gatedCount = MAILERS.filter((m) => m.testing?.kind === 'gated').length;
 	const pendingCount = MAILERS.filter((m) => m.testing?.kind === 'untested').length;
@@ -83,17 +92,17 @@ export default function MailerExplorer() {
 	};
 
 	return (
-		<section id="mailers" className="py-20 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40">
+		<section id="mailers" className="scroll-mt-20 py-14 sm:py-20 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-				<div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
-					<div>
-						<span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80 mb-3">
+				<div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8 sm:mb-10">
+					<div className="flex flex-col gap-3 max-w-2xl">
+						<span className="inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80">
 							22 Native Transports · Zero Middleware
 						</span>
-						<h2 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 m-0">
+						<h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
 							Every Major Provider Ready Out of the Box
 						</h2>
-						<p className="text-zinc-600 dark:text-zinc-400 mt-2 mb-0 max-w-2xl">
+						<p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
 							Direct REST APIs, pure-PHP AWS SigV4 signing, direct OAuth 2.0, US/EU region routing, and automatic Bird Open Platform key detection. Click any mailer to inspect capabilities, step-by-step setup guide, direct console links, and constants.
 						</p>
 					</div>
@@ -132,7 +141,7 @@ export default function MailerExplorer() {
 						<button
 							type="button"
 							onClick={() => setFilter('tested')}
-							className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 cursor-pointer"
+							className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 cursor-pointer"
 						>
 							<CheckCircle2 className="w-3.5 h-3.5" /> {verifiedCount} Tested &amp; Working
 						</button>
@@ -155,7 +164,7 @@ export default function MailerExplorer() {
 								key={f.id}
 								type="button"
 								onClick={() => setFilter(f.id)}
-								className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+								className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
 									active
 										? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border-transparent shadow-xs'
 										: 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-300 hover:text-zinc-900 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
@@ -195,9 +204,9 @@ export default function MailerExplorer() {
 								</p>
 							</div>
 
-							<div className="space-y-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+							<div className="flex flex-col gap-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80">
 								{m.testing && (
-									<div className="space-y-1">
+									<div className="flex flex-col gap-1.5 items-start">
 										<span
 											className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
 												TEST_BADGE_STYLES[m.testing.kind] || TEST_BADGE_STYLES.untested
@@ -248,6 +257,9 @@ export default function MailerExplorer() {
 
 			{selected && (
 				<div
+					role="dialog"
+					aria-modal="true"
+					aria-label={selected.name}
 					onClick={() => setSelected(null)}
 					className="fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-xs flex items-center justify-center p-4"
 				>
@@ -267,14 +279,14 @@ export default function MailerExplorer() {
 								type="button"
 								onClick={() => setSelected(null)}
 								aria-label="Close mailer details"
-								className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 bg-transparent border-0 cursor-pointer"
+								className="p-2.5 rounded-xl text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 bg-transparent border-0 cursor-pointer shrink-0"
 							>
 								<X className="w-5 h-5" />
 							</button>
 						</div>
 
-						<div className="p-6 space-y-4 overflow-y-auto">
-							<p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed m-0">{selected.summary}</p>
+						<div className="p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto">
+							<p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">{selected.summary}</p>
 
 							{selected.testing && (
 								<div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 flex items-start justify-between gap-3">
@@ -306,7 +318,7 @@ export default function MailerExplorer() {
 							{MAILER_SETUP_GUIDES[selected.slug] && (() => {
 								const guide = MAILER_SETUP_GUIDES[selected.slug];
 								return (
-									<div className="p-4 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/80 dark:border-violet-800/70 space-y-2.5">
+									<div className="p-4 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/80 dark:border-violet-800/70 flex flex-col gap-2.5">
 										<div className="flex flex-wrap items-center justify-between gap-2">
 											<div className="flex items-center gap-2">
 												<span className="w-7 h-7 rounded-lg bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800 flex items-center justify-center text-violet-700 dark:text-violet-300 shrink-0">
@@ -321,14 +333,14 @@ export default function MailerExplorer() {
 											</span>
 										</div>
 
-										<div className="rounded-xl bg-white/90 dark:bg-zinc-900/90 border border-violet-200/80 dark:border-violet-800/70 px-3 py-2 text-[11px] text-zinc-700 dark:text-zinc-300">
+										<div className="rounded-xl bg-white/90 dark:bg-zinc-900/90 border border-violet-200/80 dark:border-violet-800/70 px-3 py-2 text-[11px] text-zinc-700 dark:text-zinc-300 min-w-0">
 											<span className="font-semibold text-violet-950 dark:text-violet-200">API Used:</span>{' '}
-											<span className="font-mono">{guide.api}</span>
+											<span className="font-mono break-all [overflow-wrap:anywhere]">{guide.api}</span>
 										</div>
 
 										<p className="text-xs text-zinc-700 dark:text-zinc-300 m-0">{guide.summary}</p>
 
-										<ol className="m-0 pl-4 space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300 list-decimal">
+										<ol className="pl-4 flex flex-col gap-1.5 text-xs text-zinc-700 dark:text-zinc-300 list-decimal">
 											{guide.steps.map((step, idx) => (
 												<li key={idx} className="leading-relaxed">
 													{step}

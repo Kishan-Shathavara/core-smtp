@@ -52,15 +52,15 @@ export default function MailerSetupGuide({ slug, title, compact = false }) {
 			</div>
 
 			{open && (
-				<div className="mt-3 pt-3 border-t border-violet-200/70 space-y-2.5">
+				<div className="mt-3 pt-3 border-t border-violet-200/70 flex flex-col gap-2.5">
 					{guide.api && (
-						<div className="rounded-lg bg-white/90 border border-violet-200/80 px-2.5 py-1.5 text-[11px] text-slate-700">
+						<div className="rounded-lg bg-white/90 border border-violet-200/80 px-2.5 py-1.5 text-[11px] text-slate-700 min-w-0">
 							<span className="font-semibold text-violet-900">API Used:</span>{' '}
-							<span className="font-mono text-[11px]">{guide.api}</span>
+							<span className="font-mono text-[11px] break-all [overflow-wrap:anywhere]">{guide.api}</span>
 						</div>
 					)}
 					<p className="text-xs text-slate-700 m-0">{guide.summary}</p>
-					<ol className="m-0 pl-4 space-y-1.5 text-xs text-slate-700 list-decimal">
+					<ol className="m-0 pl-4 flex flex-col gap-1.5 text-xs text-slate-700 list-decimal">
 						{guide.steps.map((step, idx) => (
 							<li key={idx} className="leading-relaxed">
 								{step}
