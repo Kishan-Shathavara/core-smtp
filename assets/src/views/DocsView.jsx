@@ -316,7 +316,7 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/80 mb-1.5">
-						<BookOpen className="w-3.5 h-3.5" /> User Guide &amp; Help Center · v{bootstrap?.version || '5.1.0'}
+						<BookOpen className="w-3.5 h-3.5" /> User Guide &amp; Help Center · v{bootstrap?.version || '5.2.0'}
 					</div>
 					<h1 className="text-xl font-bold text-zinc-950 m-0">Core SMTP Complete User Guide</h1>
 					<p className="text-sm text-zinc-500 mt-0.5 mb-0">

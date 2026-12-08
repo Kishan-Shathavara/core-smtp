@@ -4,7 +4,7 @@ Tags: smtp, wp mail smtp, transactional email, email log, email tracking
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 8.0
-Stable tag: 5.1.0
+Stable tag: 5.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,6 +46,12 @@ No. Gmail, Microsoft 365 / Outlook, and Zoho Mail use your own OAuth2 Client ID 
 Yes. Define `CORE_SMTP_ON` as `true` alongside any `CORE_SMTP_*` constants listed under **Documentation → Advanced & CLI** in your WordPress admin dashboard.
 
 == Changelog ==
+
+= 5.2.0 =
+* Added interactive API-accurate Mailer Setup Guides (`MailerSetupGuide` & `mailerSetupGuides.js`) across Settings → Primary Mailer / Connections, Setup Wizard Step 2, Documentation, and the Showcase SPA for all 22 transports.
+* Fixed admin button contrast & Tailwind CSS v4 cascade conflicts (`ghost` bordered pills, dedicated `dangerOutline` variant for Reset Mailer / Remove), and redesigned Documentation chapter tabs into a single balanced 6-column row.
+* Upgraded Showcase SPA: redesigned Hero with an interactive 3-mode dark glass stage and unified 5-KPI ribbon, moved the 7 Alert Channels and Release CTA into distinct full-width sections, upgraded Header & Footer colors, sorted Tested & Working mailers first, updated Amazon SES & Outlook card verification status, and fixed responsive spacing across mobile, tablet, and desktop.
+* Added Node.js 24 GitHub Actions CI/CD workflows (`.github/workflows/release-plugin.yml` & `deploy-showcase.yml`) with automatic `core-smtp-5.2.0.zip` release packaging and GitHub Pages deployment.
 
 = 5.1.0 =
 * Added dual-mode SparkPost (Bird Email) support for modern `bk_*` / `bm_*` Open Platform API keys alongside legacy SparkPost keys.

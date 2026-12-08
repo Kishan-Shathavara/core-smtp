@@ -142,7 +142,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	const { default: App } = await loadMod('App.js');
 
 	const sampleBootstrap = {
-		version: '5.1.0',
+		version: '5.2.0',
 		plugin_url: 'https://antigravity-dev.test/wp-content/plugins/core-smtp/',
 		site_name: 'Antigravity Test',
 		site_domain: 'antigravity-dev.test',
@@ -402,6 +402,13 @@ test('GitHub Pages Showcase SPA builds into docs/ and SSR-renders cleanly with R
 		assert.ok(
 			mailersSection.indexOf('Default PHP mail()') < mailersSection.indexOf('Postmark'),
 			'Tested & Working mailers render before gated mailers in Showcase SPA grid'
+		);
+		assert.ok(
+			html.indexOf('id="features"') < html.indexOf('id="alerts"')
+				&& html.indexOf('id="alerts"') < html.indexOf('id="ui-tour"')
+				&& html.indexOf('id="mailers"') < html.indexOf('id="cta-upgrade"')
+				&& html.indexOf('id="cta-upgrade"') < html.indexOf('id="demo"'),
+			'Full-width Alerts and Release CTA sections sit in expected vertical order cleanly'
 		);
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });

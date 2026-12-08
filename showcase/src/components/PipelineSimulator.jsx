@@ -229,22 +229,22 @@ export default function PipelineSimulator() {
 	};
 
 	return (
-		<section id="demo" className="py-20 border-t border-zinc-200/80 dark:border-zinc-800/80">
+		<section id="demo" className="scroll-mt-20 py-14 sm:py-20 border-t border-zinc-200/80 dark:border-zinc-800/80">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-				<div className="mb-10">
-					<span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80 mb-3">
+				<div className="flex flex-col gap-3 max-w-2xl mb-8 sm:mb-10">
+					<span className="inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/80">
 						Interactive Pipeline &amp; Email Log Demo
 					</span>
-					<h2 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 m-0">
+					<h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
 						Test Delivery Status &amp; Tracking Sync Live
 					</h2>
-					<p className="text-zinc-600 dark:text-zinc-400 mt-2 mb-0 max-w-2xl">
+					<p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
 						Simulate how Core SMTP dispatches emails, resolves provider delivery confirmation automatically, records Thunderbird / provider opens and clicks in Tracking, and surfaces failure reasons on hover.
 					</p>
 				</div>
 
 				<div className="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-3xl shadow-sm overflow-hidden">
-					<div className="p-5 sm:p-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3">
+					<div className="p-4 sm:p-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex flex-col gap-3">
 						<div className="flex flex-wrap items-center justify-between gap-3">
 							<div className="flex flex-wrap items-center gap-2">
 								{Object.entries(DEMO_SCENARIOS).map(([k, sc]) => {
@@ -254,7 +254,7 @@ export default function PipelineSimulator() {
 											key={k}
 											type="button"
 											onClick={() => setScenarioKey(k)}
-											className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+											className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
 												active
 													? 'bg-violet-50 border-violet-300 text-violet-900 dark:bg-violet-950/70 dark:border-violet-600 dark:text-violet-100'
 													: 'bg-white border-zinc-200 text-zinc-600 hover:border-zinc-300 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300'
@@ -268,25 +268,25 @@ export default function PipelineSimulator() {
 							</div>
 
 							<div className="flex flex-wrap items-center gap-2">
-								<label className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap">
+								<label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap">
 									<input
 										id="demo-staging-block"
 										name="demo_staging_block"
 										type="checkbox"
 										checked={stagingMode}
 										onChange={(e) => setStagingMode(e.target.checked)}
-										className="accent-violet-600"
+										className="w-4 h-4 accent-violet-600"
 									/>
 									Staging Block
 								</label>
-								<label className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap">
+								<label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap">
 									<input
 										id="demo-simulate-error"
 										name="demo_simulate_error"
 										type="checkbox"
 										checked={simulateFail}
 										onChange={(e) => setSimulateFail(e.target.checked)}
-										className="accent-rose-600"
+										className="w-4 h-4 accent-rose-600"
 									/>
 									Simulate Error
 								</label>
@@ -297,28 +297,28 @@ export default function PipelineSimulator() {
 							<button
 								type="button"
 								onClick={dispatchEmail}
-								className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white hover:brightness-110 shadow-xs border-0 cursor-pointer whitespace-nowrap"
+								className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white hover:brightness-110 shadow-xs border-0 cursor-pointer whitespace-nowrap"
 							>
 								<Send className="w-3.5 h-3.5" /> Send Test Email
 							</button>
 							<button
 								type="button"
 								onClick={syncProviderStatus}
-								className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 cursor-pointer whitespace-nowrap"
+								className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 cursor-pointer whitespace-nowrap"
 							>
 								<ShieldCheck className="w-3.5 h-3.5" /> Sync Provider Delivery
 							</button>
 							<button
 								type="button"
 								onClick={() => simulateOpenOrClick('open')}
-								className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap"
+								className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap"
 							>
 								<Eye className="w-3.5 h-3.5" /> +Open
 							</button>
 							<button
 								type="button"
 								onClick={() => simulateOpenOrClick('click')}
-								className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap"
+								className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 cursor-pointer whitespace-nowrap"
 							>
 								<MousePointerClick className="w-3.5 h-3.5" /> +Click
 							</button>
@@ -327,9 +327,9 @@ export default function PipelineSimulator() {
 								onClick={resetDemo}
 								title="Reset simulator"
 								aria-label="Reset pipeline simulator"
-								className="p-1.5 rounded-xl bg-white text-zinc-500 border border-zinc-200 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700 cursor-pointer"
+								className="p-2 rounded-xl bg-white text-zinc-500 border border-zinc-200 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700 cursor-pointer"
 							>
-								<RotateCcw className="w-3.5 h-3.5" />
+								<RotateCcw className="w-4 h-4" />
 							</button>
 						</div>
 					</div>
@@ -339,16 +339,65 @@ export default function PipelineSimulator() {
 						<span>{pipelineNote}</span>
 					</div>
 
-					<div className="overflow-x-auto">
+					{/* Mobile Card View so all fields including Tracking are immediately visible without horizontal scrolling */}
+					<div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800/80">
+						{logs.map((row) => (
+							<div key={row.id} className="p-4 flex flex-col gap-2.5">
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0">
+										<p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 m-0 break-words">
+											{row.subject}
+										</p>
+										<p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 mb-0 truncate">
+											{row.to}
+										</p>
+									</div>
+									<StatusPill status={row.status} label={row.statusLabel} errorText={row.errorText} />
+								</div>
+								<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+									<div className="flex flex-wrap items-center gap-2 text-zinc-600 dark:text-zinc-400">
+										<span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
+											<img src={row.icon} alt="" className="w-4 h-4 rounded bg-white border border-zinc-200 p-0.5 object-contain shrink-0" />
+											{row.mailer}
+										</span>
+										<span>· {row.source}</span>
+									</div>
+									<div className="flex items-center gap-1.5 tabular-nums shrink-0">
+										<span
+											className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md ${
+												row.opens > 0
+													? 'bg-emerald-50 text-emerald-700 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300'
+													: 'text-zinc-500 dark:text-zinc-400'
+											}`}
+										>
+											<Eye className="w-3.5 h-3.5" /> {row.opens}
+										</span>
+										<span
+											className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md ${
+												row.clicks > 0
+													? 'bg-violet-50 text-violet-700 font-semibold dark:bg-violet-950/60 dark:text-violet-300'
+													: 'text-zinc-500 dark:text-zinc-400'
+											}`}
+										>
+											<MousePointerClick className="w-3.5 h-3.5" /> {row.clicks}
+										</span>
+									</div>
+								</div>
+							</div>
+						))}
+					</div>
+
+					{/* Tablet & Desktop Table View */}
+					<div className="hidden md:block overflow-x-auto">
 						<table className="w-full text-left border-collapse text-sm">
 							<thead>
 								<tr className="border-b border-zinc-200 dark:border-zinc-800 text-xs uppercase text-zinc-500 dark:text-zinc-400 bg-zinc-50/60 dark:bg-zinc-950/40">
-									<th className="py-3 px-6 font-medium">Status</th>
-									<th className="py-3 px-4 font-medium">Subject</th>
-									<th className="py-3 px-4 font-medium">To</th>
-									<th className="py-3 px-4 font-medium">Mailer</th>
-									<th className="py-3 px-4 font-medium">Route / Source</th>
-									<th className="py-3 px-6 font-medium" title="Open count (eye icon) and link click count (cursor icon)">
+									<th className="py-3 px-3 lg:px-5 font-medium whitespace-nowrap">Status</th>
+									<th className="py-3 px-3 lg:px-4 font-medium">Subject</th>
+									<th className="py-3 px-3 lg:px-4 font-medium hidden xl:table-cell">To</th>
+									<th className="py-3 px-3 lg:px-4 font-medium whitespace-nowrap">Mailer</th>
+									<th className="py-3 px-3 lg:px-4 font-medium hidden lg:table-cell">Route / Source</th>
+									<th className="py-3 px-3 lg:px-5 font-medium whitespace-nowrap" title="Open count (eye icon) and link click count (cursor icon)">
 										Tracking
 									</th>
 								</tr>
@@ -356,21 +405,22 @@ export default function PipelineSimulator() {
 							<tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
 								{logs.map((row) => (
 									<tr key={row.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors">
-										<td className="py-3.5 px-6 whitespace-nowrap">
+										<td className="py-3.5 px-3 lg:px-5 whitespace-nowrap">
 											<StatusPill status={row.status} label={row.statusLabel} errorText={row.errorText} />
 										</td>
-										<td className="py-3.5 px-4 font-medium text-zinc-900 dark:text-zinc-100">
-											{row.subject}
+										<td className="py-3.5 px-3 lg:px-4 font-medium text-zinc-900 dark:text-zinc-100">
+											<div className="max-w-[240px] lg:max-w-none truncate">{row.subject}</div>
+											<div className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 xl:hidden truncate">{row.to}</div>
 										</td>
-										<td className="py-3.5 px-4 text-zinc-600 dark:text-zinc-400 text-xs">{row.to}</td>
-										<td className="py-3.5 px-4 whitespace-nowrap">
+										<td className="py-3.5 px-3 lg:px-4 text-zinc-600 dark:text-zinc-400 text-xs hidden xl:table-cell">{row.to}</td>
+										<td className="py-3.5 px-3 lg:px-4 whitespace-nowrap">
 											<span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-												<img src={row.icon} alt="" className="w-5 h-5 rounded-md bg-white border border-zinc-200 p-0.5 object-contain" />
-												{row.mailer}
+												<img src={row.icon} alt="" className="w-5 h-5 rounded-md bg-white border border-zinc-200 p-0.5 object-contain shrink-0" />
+												<span>{row.mailer}</span>
 											</span>
 										</td>
-										<td className="py-3.5 px-4 text-xs text-zinc-500 dark:text-zinc-400">{row.source}</td>
-										<td className="py-3.5 px-6 text-xs tabular-nums whitespace-nowrap">
+										<td className="py-3.5 px-3 lg:px-4 text-xs text-zinc-500 dark:text-zinc-400 hidden lg:table-cell">{row.source}</td>
+										<td className="py-3.5 px-3 lg:px-5 text-xs tabular-nums whitespace-nowrap">
 											<span
 												title={
 													row.opens === 1
@@ -418,7 +468,7 @@ export default function PipelineSimulator() {
 						</span>
 						<span className="inline-flex items-center gap-1.5">
 							<AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-							Interactive front-end simulation matching live Core SMTP v5.1 logic.
+							Interactive front-end simulation matching live Core SMTP v5.2 logic.
 						</span>
 					</div>
 				</div>
