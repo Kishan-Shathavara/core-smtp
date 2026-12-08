@@ -22,6 +22,7 @@ import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Toggle, Field, ConfirmModal } from '../components/UI';
 import { SettingsSkeleton } from '../components/Skeletons';
 import MailerLogo from '../components/MailerLogo';
+import MailerSetupGuide from '../components/MailerSetupGuide';
 
 const SUB_TABS = [
 	{ id: 'general', label: 'Primary Mailer', icon: Mail },
@@ -373,6 +374,12 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 										</div>
 									</div>
 
+									<MailerSetupGuide
+										key={currentMailer}
+										slug={currentMailer}
+										title={currentProviderObj.title}
+									/>
+
 									<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 										{Object.entries(currentProviderObj.fields || {}).map(([key, schema]) => {
 											const val = settings.providers?.[currentMailer]?.[key] ?? schema.default ?? '';
@@ -506,8 +513,7 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 															</span>
 															<Button
 																size="sm"
-																variant="ghost"
-																className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+																variant="dangerOutline"
 																onClick={() => sesAction('delete', idObj.IdentityName)}
 															>
 																Remove
@@ -540,10 +546,9 @@ export default function SettingsView({ bootstrap, activeSubTab, setActiveSubTab,
 
 							<div className="mt-6 flex flex-wrap items-center justify-between gap-3">
 								<Button
-									variant="ghost"
+									variant="dangerOutline"
 									loading={resetting}
 									disabled={saving || resetting || Boolean(settings.const_locked?.['mail.mailer'])}
-									className="border-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
 									onClick={() =>
 										setConfirmAction({
 											title: 'Reset Mailer Configuration?',
@@ -1162,10 +1167,11 @@ function SmartRoutingPanel({ settings, setSettings, bootstrap, additionalConns, 
 								</div>
 								<Button
 									size="sm"
-									variant="ghost"
+									variant="dangerOutline"
+									aria-label="Remove routing rule"
 									onClick={() => updateRoutes(sr.routes.filter((_, i) => i !== rIdx))}
 								>
-									<Trash2 className="w-3.5 h-3.5 text-rose-600" />
+									<Trash2 className="w-3.5 h-3.5" />
 								</Button>
 							</div>
 

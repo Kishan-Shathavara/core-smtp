@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name:       Core SMTP
- * Plugin URI:        https://github.com/core-smtp/core-smtp
+ * Plugin URI:        https://kishan-shathavara.github.io/core-smtp/
  * Description:       Independent, full-featured WordPress SMTP and transactional email suite with multi-mailer support, smart routing, backup connections, logging, tracking, alerts, and reports.
  * Version:           5.1.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
- * Author:            Core SMTP Contributors
+ * Author:            Kishan Shathavara
+ * Author URI:        https://github.com/Kishan-Shathavara
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       core-smtp

@@ -17,18 +17,20 @@ import {
 	ShieldCheck,
 	Gauge,
 	Clock,
+	ExternalLink,
 } from 'lucide-react';
 import { getConfig } from '../api';
 import { Card, Button } from '../components/UI';
 import MailerLogo from '../components/MailerLogo';
+import { MAILER_SETUP_GUIDES } from '../data/mailerSetupGuides';
 
 const SECTIONS = [
-	{ id: 'overview', label: 'Getting Started & Dashboard', icon: LayoutDashboard },
-	{ id: 'mailers', label: 'Email Providers & Routing', icon: Layers },
-	{ id: 'logs', label: 'Email Log, Tracking & Print', icon: Activity },
-	{ id: 'alerts', label: 'Alerts, Limits & Blocking', icon: Bell },
-	{ id: 'tools', label: 'Test Email, DNS, Export & Reports', icon: Wrench },
-	{ id: 'developer', label: 'Advanced & Developer Tools', icon: Terminal },
+	{ id: 'overview', label: 'Getting Started', icon: LayoutDashboard },
+	{ id: 'mailers', label: 'Email Providers', icon: Layers },
+	{ id: 'logs', label: 'Logs & Print', icon: Activity },
+	{ id: 'alerts', label: 'Alerts & Limits', icon: Bell },
+	{ id: 'tools', label: 'Tools & Reports', icon: Wrench },
+	{ id: 'developer', label: 'Advanced & CLI', icon: Terminal },
 ];
 
 const MAILERS_REFERENCE = [
@@ -327,14 +329,14 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 						type="search"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder="Search: Gmail, DNS check, print, export, alerts..."
+						placeholder="Search: Gmail, DNS, logs, alerts..."
 						className="w-full rounded-xl border border-zinc-300 bg-white pl-9 pr-3 py-2 text-sm text-zinc-900 focus:border-violet-500 focus:outline-none"
 					/>
 				</div>
 			</div>
 
 			{!normQuery && (
-				<div className="flex flex-wrap items-center gap-1.5 bg-zinc-100 border border-zinc-200/80 p-1.5 rounded-2xl">
+				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
 					{SECTIONS.map((sec) => {
 						const Icon = sec.icon;
 						const active = activeSubTab === sec.id;
@@ -343,14 +345,14 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 								key={sec.id}
 								type="button"
 								onClick={() => setActiveSubTab?.(sec.id)}
-								className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border-0 cursor-pointer transition-all ${
+								className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium border border-solid cursor-pointer transition-all whitespace-nowrap ${
 									active
-										? 'bg-violet-600 text-white shadow-xs'
-										: 'bg-transparent text-zinc-600 hover:bg-white/70 hover:text-zinc-900'
+										? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+										: 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900 hover:border-zinc-300 shadow-2xs'
 								}`}
 							>
-								<Icon className="w-3.5 h-3.5" />
-								{sec.label}
+								<Icon className="w-3.5 h-3.5 shrink-0" />
+								<span>{sec.label}</span>
 							</button>
 						);
 					})}
@@ -478,16 +480,50 @@ export default function DocsView({ bootstrap, activeSubTab = 'overview', setActi
 						</div>
 
 						<SettingTable
-							rows={visibleMailers.map((m) => ({
-								name: (
-									<span className="inline-flex items-center gap-2">
-										<MailerLogo slug={m.slug} size="xs" />
-										<span>{m.slug}</span>
-									</span>
-								),
-								location: `${m.category} · ${m.auth}`,
-								desc: m.notes,
-							}))}
+							rows={visibleMailers.map((m) => {
+								const guide = MAILER_SETUP_GUIDES[m.slug];
+								return {
+									name: (
+										<span className="inline-flex items-center gap-2">
+											<MailerLogo slug={m.slug} size="xs" />
+											<span>{m.slug}</span>
+										</span>
+									),
+									location: `${m.category} · ${m.auth}`,
+									desc: (
+										<div className="space-y-1.5">
+											<p className="m-0">{m.notes}</p>
+											{guide?.api && (
+												<p className="m-0 text-[11px] text-slate-600">
+													<strong>API Used:</strong>{' '}
+													<span className="font-mono">{guide.api}</span>
+												</p>
+											)}
+											{guide?.steps?.length > 0 && (
+												<p className="m-0 text-[11px] text-slate-600">
+													<strong>Setup:</strong> {guide.steps.join(' ')}
+												</p>
+											)}
+											{guide?.links?.length > 0 && (
+												<div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+													{guide.links.map((link) => (
+														<a
+															key={link.url}
+															href={link.url}
+															target="_blank"
+															rel="noopener noreferrer"
+															className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 border border-violet-200 text-[11px] font-medium text-violet-700 hover:bg-violet-100/70 transition-colors no-underline"
+														>
+															<span>{link.label}</span>
+															<ExternalLink className="w-2.5 h-2.5" />
+														</a>
+													))}
+												</div>
+											)}
+										</div>
+									),
+								};
+							})}
 						/>
 					</Card>
 

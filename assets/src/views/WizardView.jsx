@@ -3,6 +3,7 @@ import { Check, ArrowRight, ArrowLeft, Sparkles, Send, X } from 'lucide-react';
 import { apiRequest, notifyLogsUpdated } from '../api';
 import { Card, Button, Field, Toggle } from '../components/UI';
 import MailerLogo from '../components/MailerLogo';
+import MailerSetupGuide from '../components/MailerSetupGuide';
 
 const STEPS = [
 	{ num: 1, title: 'Choose Mailer' },
@@ -172,6 +173,13 @@ export default function WizardView({ bootstrap, onNavigate, notify, refreshBoots
 								<p className="text-xs text-slate-500 m-0">{currentProvider?.description}</p>
 							</div>
 						</div>
+
+						<MailerSetupGuide
+							key={mailer}
+							slug={mailer}
+							title={currentProvider?.title}
+							compact
+						/>
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<Field label="From Email">

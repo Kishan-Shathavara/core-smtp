@@ -44,7 +44,8 @@ export function Button({
 		primary: 'bg-violet-600 text-white hover:bg-violet-700 border-violet-600 hover:border-violet-700 shadow-xs',
 		secondary: 'bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 border-zinc-300 shadow-xs',
 		danger: 'bg-rose-600 text-white hover:bg-rose-700 border-rose-600 hover:border-rose-700 shadow-xs',
-		ghost: 'bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 border-transparent',
+		dangerOutline: 'bg-rose-50/70 text-rose-700 hover:bg-rose-100/80 hover:text-rose-800 border-rose-200 hover:border-rose-300 shadow-2xs',
+		ghost: 'bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 border-zinc-200 hover:border-zinc-300 shadow-2xs',
 		success: 'bg-emerald-600 text-white hover:bg-emerald-700 border-emerald-600 hover:border-emerald-700 shadow-xs',
 		dark: 'bg-zinc-900 text-white hover:bg-zinc-800 border-zinc-900 shadow-xs',
 	};

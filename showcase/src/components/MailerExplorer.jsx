@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Webhook, Server, Mail, X, Copy, Check, FlaskConical, AlertCircle, Clock } from 'lucide-react';
+import { Search, CheckCircle2, Webhook, Server, Mail, X, Copy, Check, FlaskConical, AlertCircle, Clock, KeyRound, ExternalLink, Info } from 'lucide-react';
 import { MAILERS } from '../data/showcaseData';
+import { MAILER_SETUP_GUIDES } from '../../../assets/src/data/mailerSetupGuides';
 
 const FILTERS = [
 	{ id: 'all', label: 'All 22 Mailers' },
@@ -16,6 +17,12 @@ const TEST_BADGE_STYLES = {
 	verified: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70',
 	gated: 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70',
 	untested: 'bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+};
+
+const TESTING_SORT_ORDER = {
+	verified: 0,
+	gated: 1,
+	untested: 2,
 };
 
 function MailerAvatar({ mailer }) {
@@ -62,7 +69,7 @@ export default function MailerExplorer() {
 				(m.testing?.badge || '').toLowerCase().includes(q) ||
 				m.slug.toLowerCase().includes(q)
 			);
-		});
+		}).sort((a, b) => (TESTING_SORT_ORDER[a.testing?.kind] ?? 3) - (TESTING_SORT_ORDER[b.testing?.kind] ?? 3));
 	}, [filter, query]);
 
 	const copyConstants = async (code) => {
@@ -87,7 +94,7 @@ export default function MailerExplorer() {
 							Every Major Provider Ready Out of the Box
 						</h2>
 						<p className="text-zinc-600 dark:text-zinc-400 mt-2 mb-0 max-w-2xl">
-							Direct REST APIs, pure-PHP AWS SigV4 signing, direct OAuth 2.0, US/EU region routing, and automatic Bird Open Platform key detection. Click any mailer to inspect capabilities and constants.
+							Direct REST APIs, pure-PHP AWS SigV4 signing, direct OAuth 2.0, US/EU region routing, and automatic Bird Open Platform key detection. Click any mailer to inspect capabilities, step-by-step setup guide, direct console links, and constants.
 						</p>
 					</div>
 
@@ -130,11 +137,13 @@ export default function MailerExplorer() {
 							<CheckCircle2 className="w-3.5 h-3.5" /> {verifiedCount} Tested &amp; Working
 						</button>
 						<span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70">
-							<AlertCircle className="w-3.5 h-3.5" /> {gatedCount} Account / Domain Needed
+							<AlertCircle className="w-3.5 h-3.5" /> {gatedCount} Account / Card / Domain Needed
 						</span>
-						<span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
-							<Clock className="w-3.5 h-3.5" /> {pendingCount} Not Tested Yet
-						</span>
+						{pendingCount > 0 && (
+							<span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+								<Clock className="w-3.5 h-3.5" /> {pendingCount} Not Tested Yet
+							</span>
+						)}
 					</div>
 				</div>
 
@@ -209,6 +218,11 @@ export default function MailerExplorer() {
 									</div>
 								)}
 								<div className="flex flex-wrap gap-1.5">
+									{MAILER_SETUP_GUIDES[m.slug] && (
+										<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+											<KeyRound className="w-3 h-3 text-violet-600 dark:text-violet-400" /> {MAILER_SETUP_GUIDES[m.slug].badge}
+										</span>
+									)}
 									{m.verifier && (
 										<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/70">
 											<CheckCircle2 className="w-3 h-3" /> Auto-Verify
@@ -239,9 +253,9 @@ export default function MailerExplorer() {
 				>
 					<div
 						onClick={(e) => e.stopPropagation()}
-						className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden"
+						className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
 					>
-						<div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 bg-zinc-50/70 dark:bg-zinc-950/60">
+						<div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 bg-zinc-50/70 dark:bg-zinc-950/60 shrink-0">
 							<div className="flex items-center gap-3 min-w-0">
 								<MailerAvatar mailer={selected} />
 								<div className="min-w-0">
@@ -259,7 +273,7 @@ export default function MailerExplorer() {
 							</button>
 						</div>
 
-						<div className="p-6 space-y-4">
+						<div className="p-6 space-y-4 overflow-y-auto">
 							<p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed m-0">{selected.summary}</p>
 
 							{selected.testing && (
@@ -288,6 +302,66 @@ export default function MailerExplorer() {
 									<div className="text-zinc-900 dark:text-zinc-100 font-semibold mt-0.5">{selected.regions.join(', ')}</div>
 								</div>
 							</div>
+
+							{MAILER_SETUP_GUIDES[selected.slug] && (() => {
+								const guide = MAILER_SETUP_GUIDES[selected.slug];
+								return (
+									<div className="p-4 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/80 dark:border-violet-800/70 space-y-2.5">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<div className="flex items-center gap-2">
+												<span className="w-7 h-7 rounded-lg bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800 flex items-center justify-center text-violet-700 dark:text-violet-300 shrink-0">
+													<KeyRound className="w-4 h-4" />
+												</span>
+												<span className="text-xs font-bold text-violet-950 dark:text-violet-100">
+													How to Get &amp; Connect {selected.name} Credentials
+												</span>
+											</div>
+											<span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300">
+												{guide.badge}
+											</span>
+										</div>
+
+										<div className="rounded-xl bg-white/90 dark:bg-zinc-900/90 border border-violet-200/80 dark:border-violet-800/70 px-3 py-2 text-[11px] text-zinc-700 dark:text-zinc-300">
+											<span className="font-semibold text-violet-950 dark:text-violet-200">API Used:</span>{' '}
+											<span className="font-mono">{guide.api}</span>
+										</div>
+
+										<p className="text-xs text-zinc-700 dark:text-zinc-300 m-0">{guide.summary}</p>
+
+										<ol className="m-0 pl-4 space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300 list-decimal">
+											{guide.steps.map((step, idx) => (
+												<li key={idx} className="leading-relaxed">
+													{step}
+												</li>
+											))}
+										</ol>
+
+										{guide.tip && (
+											<div className="flex items-start gap-2 rounded-lg bg-white/85 dark:bg-zinc-900/80 border border-violet-200/80 dark:border-violet-800/70 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300">
+												<Info className="w-3.5 h-3.5 text-violet-700 dark:text-violet-300 shrink-0 mt-0.5" />
+												<span>{guide.tip}</span>
+											</div>
+										)}
+
+										{guide.links && guide.links.length > 0 && (
+											<div className="flex flex-wrap items-center gap-2 pt-0.5">
+												{guide.links.map((link) => (
+													<a
+														key={link.url}
+														href={link.url}
+														target="_blank"
+														rel="noopener noreferrer"
+														className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/60 transition-colors no-underline"
+													>
+														<span>{link.label}</span>
+														<ExternalLink className="w-3 h-3" />
+													</a>
+												))}
+											</div>
+										)}
+									</div>
+								);
+							})()}
 
 							<div>
 								<div className="flex items-center justify-between mb-1.5">

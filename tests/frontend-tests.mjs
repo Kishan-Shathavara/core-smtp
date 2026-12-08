@@ -105,6 +105,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 			path.join(SRC_DIR, 'components', 'BarChart.jsx'),
 			path.join(SRC_DIR, 'components', 'Shell.jsx'),
 			path.join(SRC_DIR, 'components', 'MailerLogo.jsx'),
+			path.join(SRC_DIR, 'components', 'MailerSetupGuide.jsx'),
 			path.join(SRC_DIR, 'components', 'Skeletons.jsx'),
 			path.join(SRC_DIR, 'views', 'DashboardView.jsx'),
 			path.join(SRC_DIR, 'views', 'SettingsView.jsx'),
@@ -129,6 +130,7 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	const { default: BarChart } = await loadMod('components/BarChart.js');
 	const { default: Shell } = await loadMod('components/Shell.js');
 	const { default: MailerLogo } = await loadMod('components/MailerLogo.js');
+	const { default: MailerSetupGuide, MAILER_SETUP_GUIDES } = await loadMod('components/MailerSetupGuide.js');
 	const Skeletons = await loadMod('components/Skeletons.js');
 	const { default: DashboardView } = await loadMod('views/DashboardView.js');
 	const { default: SettingsView } = await loadMod('views/SettingsView.js');
@@ -183,10 +185,15 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 			React.createElement(UI.Checkbox, { label: 'Include Subject', checked: true, onChange: () => {} }),
 			React.createElement(UI.Checkbox, { ariaLabel: 'Select partial', checked: false, indeterminate: true, onChange: () => {} }),
 			React.createElement(UI.Button, { variant: 'primary' }, 'Save Changes'),
+			React.createElement(UI.Button, { variant: 'ghost', size: 'sm' }, 'Manage'),
+			React.createElement(UI.Button, { variant: 'dangerOutline', size: 'sm' }, 'Reset Mailer'),
 			React.createElement(UI.ConfirmModal, { open: true, title: 'Delete All?', message: 'Proceed?', onConfirm: () => {}, onCancel: () => {} })
 		)
 	);
 	assert.ok(uiHtml.includes('System Status') && uiHtml.includes('Delivered') && uiHtml.includes('Save Changes'));
+	assert.ok(uiHtml.includes('bg-zinc-50') && uiHtml.includes('border-zinc-200'), 'Ghost buttons render a visible surface and border');
+	assert.ok(uiHtml.includes('bg-rose-50/70') && uiHtml.includes('border-rose-200'), 'dangerOutline buttons render crisp rose surface and border');
+	assert.equal(uiHtml.includes('border-transparent'), false, 'Buttons do not hide their borders with border-transparent');
 	assert.ok(uiHtml.includes('role="switch"') && uiHtml.includes('role="checkbox"') && uiHtml.includes('aria-checked="mixed"'));
 	// Ensure both Toggle and Checkbox share consistent active Violet palette tokens.
 	assert.equal((uiHtml.match(/bg-violet-600/g) || []).length >= 3, true, 'Toggle and Checkbox share consistent bg-violet-600 active colour');
@@ -246,6 +253,24 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 	} finally {
 		globalThis.window = origWinForLogo;
 	}
+
+	// Verify MailerSetupGuide covers all 22 transports and renders exact API details + direct console links cleanly.
+	for (const slug of [...allMailers, 'zeptomail', 'mailtrap', 'scaleway']) {
+		assert.ok(MAILER_SETUP_GUIDES[slug], `MailerSetupGuide defines setup instructions for ${slug}`);
+		assert.ok(MAILER_SETUP_GUIDES[slug].api, `MailerSetupGuide documents API Used for ${slug}`);
+		const guideHtml = renderToStaticMarkup(React.createElement(MailerSetupGuide, { slug, title: slug }));
+		assert.ok(guideHtml.includes(`How to get ${slug} credentials`), `MailerSetupGuide renders heading for ${slug}`);
+		if (slug !== 'mail') {
+			assert.ok(guideHtml.includes('API Used:'), `MailerSetupGuide renders API Used badge for ${slug}`);
+			assert.ok(
+				guideHtml.includes('target="_blank"') && guideHtml.includes('https://'),
+				`MailerSetupGuide renders external dashboard/docs links for ${slug}`
+			);
+		}
+	}
+	assert.ok(MAILER_SETUP_GUIDES.sparkpost.api.includes('Bird Open Platform'), 'SparkPost guide documents Bird Open Platform API');
+	assert.ok(MAILER_SETUP_GUIDES.outlook.api.includes('Microsoft Graph'), 'Outlook guide documents Microsoft Graph REST API');
+	assert.ok(MAILER_SETUP_GUIDES.mandrill.api.includes('Mailchimp Transactional'), 'Mandrill guide documents Mailchimp Transactional API');
 
 	// Verify Tailwind CSS animate-pulse skeleton states across all views.
 	for (const skName of [
@@ -368,8 +393,15 @@ test('GitHub Pages Showcase SPA builds into docs/ and SSR-renders cleanly with R
 			html.includes('Core SMTP')
 				&& html.includes('SparkPost (Bird Email)')
 				&& html.includes('22')
-				&& html.includes('Deliver Every WordPress Email'),
-			'Showcase SPA renders Hero, 22 Mailers, Tour, Simulator, and Dev reference cleanly'
+				&& html.includes('Deliver Every WordPress Email')
+				&& html.includes('AWS account requires payment card verification')
+				&& html.includes('Microsoft / Azure account requires payment card verification'),
+			'Showcase SPA renders Hero, 22 Mailers, Tour, Simulator, card-check statuses, and Dev reference cleanly'
+		);
+		const mailersSection = html.slice(html.indexOf('id="mailers"'));
+		assert.ok(
+			mailersSection.indexOf('Default PHP mail()') < mailersSection.indexOf('Postmark'),
+			'Tested & Working mailers render before gated mailers in Showcase SPA grid'
 		);
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
