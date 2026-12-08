@@ -4,15 +4,7 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'showcase/**'
-      - 'docs/index.html'
-      - 'docs/.nojekyll'
-      - 'assets/images/**'
-      - 'assets/src/data/mailerSetupGuides.js'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/deploy-showcase.yml'
+      - master
   workflow_dispatch:
 
 permissions:
