@@ -328,3 +328,50 @@ test('All React 19 UI components and Views compile and SSR-render cleanly with z
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test('GitHub Pages Showcase SPA builds into docs/ and SSR-renders cleanly with React 19', async () => {
+	const docsDir = path.join(PLUGIN_ROOT, 'docs');
+	for (const reqFile of [
+		'index.html',
+		'.nojekyll',
+		'showcase.css',
+		'showcase.js',
+		'assets/core-smtp-logo.svg',
+		'assets/docs/dashboard.avif',
+		'assets/mailers/sparkpost.svg',
+	]) {
+		assert.equal(fs.existsSync(path.join(docsDir, reqFile)), true, `docs/${reqFile} must exist`);
+	}
+
+	const scCss = fs.readFileSync(path.join(docsDir, 'showcase.css'), 'utf8');
+	const scJs = fs.readFileSync(path.join(docsDir, 'showcase.js'), 'utf8');
+	assert.ok(scCss.length > 5000, 'Showcase CSS bundle is non-trivial');
+	assert.ok(scJs.length > 30000, 'Showcase JS bundle is non-trivial');
+
+	const cacheRoot = path.join(PLUGIN_ROOT, 'node_modules', '.cache');
+	fs.mkdirSync(cacheRoot, { recursive: true });
+	const tmpDir = fs.mkdtempSync(path.join(cacheRoot, 'core-smtp-showcase-ssr-'));
+	try {
+		const outfile = path.join(tmpDir, 'showcase-app.mjs');
+		await esbuild.build({
+			entryPoints: [path.join(PLUGIN_ROOT, 'showcase', 'src', 'App.jsx')],
+			bundle: true,
+			format: 'esm',
+			platform: 'node',
+			jsx: 'automatic',
+			outfile,
+			packages: 'external',
+		});
+		const mod = await import(pathToFileURL(outfile).href);
+		const html = renderToStaticMarkup(React.createElement(mod.default));
+		assert.ok(
+			html.includes('Core SMTP')
+				&& html.includes('SparkPost (Bird Email)')
+				&& html.includes('22')
+				&& html.includes('Deliver Every WordPress Email'),
+			'Showcase SPA renders Hero, 22 Mailers, Tour, Simulator, and Dev reference cleanly'
+		);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

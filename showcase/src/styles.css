@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@source ".";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+	html {
+		scroll-behavior: smooth;
+		font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	body {
+		background-color: #fafafa;
+		color: #18181b;
+		margin: 0;
+	}
+
+	html.dark body {
+		background-color: #09090b;
+		color: #f4f4f5;
+		color-scheme: dark;
+	}
+}
+
+.cs-hero-mesh {
+	background-image:
+		radial-gradient(60% 50% at 15% 10%, rgba(124, 58, 237, 0.14) 0%, transparent 70%),
+		radial-gradient(45% 45% at 88% 15%, rgba(192, 38, 211, 0.11) 0%, transparent 70%),
+		radial-gradient(50% 45% at 55% 85%, rgba(109, 40, 217, 0.08) 0%, transparent 70%);
+}
+
+html.dark .cs-hero-mesh {
+	background-image:
+		radial-gradient(60% 50% at 15% 10%, rgba(124, 58, 237, 0.24) 0%, transparent 70%),
+		radial-gradient(45% 45% at 88% 15%, rgba(192, 38, 211, 0.18) 0%, transparent 70%),
+		radial-gradient(50% 45% at 55% 85%, rgba(109, 40, 217, 0.12) 0%, transparent 70%);
+}
+
+.cs-grid-bg {
+	background-size: 32px 32px;
+	background-image:
+		linear-gradient(to right, rgba(113, 113, 122, 0.06) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(113, 113, 122, 0.06) 1px, transparent 1px);
+}
+
+html.dark .cs-grid-bg {
+	background-image:
+		linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+}
